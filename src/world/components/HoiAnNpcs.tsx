@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { CapsuleCollider, RapierRigidBody, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { CharacterVariantId, NpcSpec } from '../../types/game';
 import { HOI_AN_NPCS } from '../data/hoiAnNpcs';
@@ -36,7 +37,8 @@ interface NpcAgentProps {
 
 const NpcAgent: React.FC<NpcAgentProps> = React.memo(
   ({ spec, index, activeChatNpcId, npcPosRegistry }) => {
-    const groupRef = useRef<THREE.Group>(null);
+    const rigidRef = useRef<RapierRigidBody>(null);
+    const visualRef = useRef<THREE.Group>(null);
     const wpIndexRef = useRef(0);
     const posRef = useRef(new THREE.Vector3(...spec.waypoints[0]));
     const targetVecRef = useRef(new THREE.Vector3());
@@ -48,10 +50,11 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
     const variant = useMemo(() => resolveVariant(spec), [spec]);
     const woodMat = getDarkWoodMaterial('warm');
     const isVendor = spec.role === 'vendor';
+    const isPatrol = spec.speed > 0 && spec.waypoints.length > 1 && !spec.behavior?.includes('pair');
 
     useFrame(({ camera }, delta) => {
-      const group = groupRef.current;
-      if (!group) return;
+      const visual = visualRef.current;
+      if (!visual) return;
 
       const cur = posRef.current;
       npcPosRegistry.current[spec.id] = cur;
@@ -80,10 +83,10 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
         const dx = tx - cur.x;
         const dz = tz - cur.z;
         const desiredYaw = Math.atan2(dx, dz);
-        let diff = desiredYaw - group.rotation.y;
+        let diff = desiredYaw - visual.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        group.rotation.y += diff * Math.min(1, delta * speedFactor);
+        visual.rotation.y += diff * Math.min(1, delta * speedFactor);
       };
 
       if (isTalkingToPlayer) {
@@ -107,17 +110,42 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
         if (dist < 0.25) {
           wpIndexRef.current = (wpIndexRef.current + 1) % spec.waypoints.length;
         } else {
-          nextAnim = 'walk';
           toTarget.normalize();
           const step = Math.min(dist, activeSpeed * delta);
-          cur.addScaledVector(toTarget, step);
+          const nextX = cur.x + toTarget.x * step;
+          const nextZ = cur.z + toTarget.z * step;
+
+          // Prevent NPC from walking through the player or other NPCs
+          const playerDx = camera.position.x - nextX;
+          const playerDz = camera.position.z - nextZ;
+          let blocked = playerDx * playerDx + playerDz * playerDz < 0.92 * 0.92;
+
+          if (!blocked) {
+            const registry = npcPosRegistry.current;
+            for (const otherId in registry) {
+              if (otherId === spec.id) continue;
+              const op = registry[otherId];
+              const odx = op.x - nextX;
+              const odz = op.z - nextZ;
+              if (odx * odx + odz * odz < 0.78 * 0.78) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+
           rotateToward(cur.x + toTarget.x, cur.z + toTarget.z, 6);
+          if (!blocked) {
+            nextAnim = 'walk';
+            cur.set(nextX, cur.y + toTarget.y * step, nextZ);
+            if (rigidRef.current && isPatrol) {
+              rigidRef.current.setNextKinematicTranslation({ x: cur.x, y: cur.y, z: cur.z });
+            }
+          }
         }
       } else if (isVendor) {
-        group.rotation.y = cur.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+        visual.rotation.y = cur.x < 0 ? Math.PI / 2 : -Math.PI / 2;
       }
-
-      group.position.copy(cur);
 
       if (nextAnim !== lastAnimRef.current) {
         lastAnimRef.current = nextAnim;
@@ -126,38 +154,46 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
     });
 
     return (
-      <group ref={groupRef} position={spec.waypoints[0]}>
-        <HoiAnCharacterRig
-          variant={variant}
-          animState={animState}
-          shirtColor={spec.shirtColor}
-          pantsColor={spec.pantsColor}
-          skinTone={spec.skinTone}
-          hairColor={spec.hairColor}
-          hasHat={spec.hasHat}
-          targetHeight={spec.height ?? 1.68}
-          visible={inRange}
-          castShadow={false}
-          phaseOffset={index * 0.73}
-        />
+      <RigidBody
+        ref={rigidRef}
+        type={isPatrol ? 'kinematicPosition' : 'fixed'}
+        position={spec.waypoints[0]}
+        colliders={false}
+      >
+        <CapsuleCollider args={[0.45, 0.34]} position={[0, 0.85, 0]} />
+        <group ref={visualRef}>
+          <HoiAnCharacterRig
+            variant={variant}
+            animState={animState}
+            shirtColor={spec.shirtColor}
+            pantsColor={spec.pantsColor}
+            skinTone={spec.skinTone}
+            hairColor={spec.hairColor}
+            hasHat={spec.hasHat}
+            targetHeight={spec.height ?? 1.68}
+            visible={inRange}
+            castShadow={false}
+            phaseOffset={index * 0.73}
+          />
 
-        {isVendor && inRange && (
-          <group position={[0.72, 0, 0.22]}>
-            <mesh position={[0, 0.35, 0]} material={woodMat} castShadow receiveShadow>
-              <boxGeometry args={[0.72, 0.7, 0.52]} />
-            </mesh>
-            <mesh position={[-0.16, 0.76, 0]} material={STALL_BASKET_MAT}>
-              <cylinderGeometry args={[0.18, 0.14, 0.16, 10]} />
-            </mesh>
-            <mesh position={[0.18, 0.76, 0]} material={STALL_BASKET_MAT}>
-              <cylinderGeometry args={[0.16, 0.12, 0.16, 10]} />
-            </mesh>
-            <mesh position={[0, 1.32, 0]} material={STALL_LANTERN_MAT}>
-              <sphereGeometry args={[0.12, 8, 8]} />
-            </mesh>
-          </group>
-        )}
-      </group>
+          {isVendor && inRange && (
+            <group position={[0.72, 0, 0.22]}>
+              <mesh position={[0, 0.35, 0]} material={woodMat} castShadow receiveShadow>
+                <boxGeometry args={[0.72, 0.7, 0.52]} />
+              </mesh>
+              <mesh position={[-0.16, 0.76, 0]} material={STALL_BASKET_MAT}>
+                <cylinderGeometry args={[0.18, 0.14, 0.16, 10]} />
+              </mesh>
+              <mesh position={[0.18, 0.76, 0]} material={STALL_BASKET_MAT}>
+                <cylinderGeometry args={[0.16, 0.12, 0.16, 10]} />
+              </mesh>
+              <mesh position={[0, 1.32, 0]} material={STALL_LANTERN_MAT}>
+                <sphereGeometry args={[0.12, 8, 8]} />
+              </mesh>
+            </group>
+          )}
+        </group>
+      </RigidBody>
     );
   },
 );

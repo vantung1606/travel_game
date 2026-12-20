@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Detailed, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { CuboidCollider, RapierRigidBody, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import {
@@ -301,22 +301,28 @@ function MovingCycloWithDriver({
   phase?: number;
   passengerVariant?: 'tourist-woman-hat' | 'ao-dai-nu';
 }) {
-  const rootRef = useRef<THREE.Group>(null);
+  const rigidRef = useRef<RapierRigidBody>(null);
+  const visualRef = useRef<THREE.Group>(null);
   const span = maxZ - minZ;
 
   useFrame(({ clock }) => {
-    if (!rootRef.current) return;
     const t = clock.getElapsedTime() * speed + phase;
     const cycle = (t % 2 + 2) % 2;
     const goingForward = cycle < 1;
     const u = goingForward ? cycle : 2 - cycle;
     const z = minZ + u * span;
-    rootRef.current.position.set(laneX, 0.02, z);
-    rootRef.current.rotation.y = goingForward ? 0 : Math.PI;
+    if (rigidRef.current) {
+      rigidRef.current.setNextKinematicTranslation({ x: laneX, y: 0.02, z });
+    }
+    if (visualRef.current) {
+      visualRef.current.rotation.y = goingForward ? 0 : Math.PI;
+    }
   });
 
   return (
-    <group ref={rootRef} position={[laneX, 0.02, minZ]}>
+    <RigidBody ref={rigidRef} type="kinematicPosition" position={[laneX, 0.02, minZ]} colliders={false}>
+      <CuboidCollider args={[0.58, 0.78, 1.05]} position={[0, 0.78, 0]} />
+      <group ref={visualRef}>
       <Detailed distances={[0, 36]}>
         <group>
           {/* 2 Front wheels + 1 Rear wheel */}
@@ -388,7 +394,8 @@ function MovingCycloWithDriver({
           <boxGeometry args={[0.9, 0.9, 1.6]} />
         </mesh>
       </Detailed>
-    </group>
+      </group>
+    </RigidBody>
   );
 }
 
