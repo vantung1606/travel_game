@@ -56,6 +56,11 @@ const BALCONY_BOUGAINVILLEA_MAT = new THREE.MeshStandardMaterial({
   roughness: 0.78,
   envMapIntensity: 0.25,
 });
+const ASSEMBLY_SIGN_MAT = new THREE.MeshStandardMaterial({
+  color: '#7A1F16',
+  roughness: 0.62,
+  envMapIntensity: 0.25,
+});
 const porchLanternMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
 function getPorchLanternMat(color: string): THREE.MeshStandardMaterial {
@@ -109,6 +114,9 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
 
   // Instanced 3D Yin-Yang Roof Tiles (renders ~180 3D curved tiles in 1 draw call)
   const tileMeshRef = useRef<THREE.InstancedMesh>(null);
+  const balusterRef = useRef<THREE.InstancedMesh>(null);
+  const louverRef = useRef<THREE.InstancedMesh>(null);
+  const rafterRef = useRef<THREE.InstancedMesh>(null);
   const tileGeo = getSharedRoofTileGeo();
 
   const tileMatrices = useMemo(() => {
@@ -150,6 +158,53 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
     const count = Math.max(7, Math.floor(width / 1.1));
     return Array.from({ length: count }, (_, i) => -width * 0.46 + (i * width * 0.92) / (count - 1));
   }, [width]);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    if (balusterRef.current && floors === 2 && hasBalcony) {
+      for (let i = 0; i < 13; i++) {
+        const bx = -width * 0.44 + (i * width * 0.88) / 12;
+        dummy.position.set(bx, 0.02, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        balusterRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      balusterRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (louverRef.current && floors === 2) {
+      let idx = 0;
+      const ys = [-0.4, -0.2, 0, 0.2, 0.4];
+      for (const wx of [-width * 0.25, width * 0.25]) {
+        for (const ly of ys) {
+          dummy.position.set(wx, 1.05 + ly, frontZ + 0.09);
+          dummy.rotation.set(0.35, 0, 0);
+          dummy.updateMatrix();
+          louverRef.current.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      louverRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (rafterRef.current) {
+      let idx = 0;
+      if (floors === 2) {
+        for (const jx of eaveRafterXs) {
+          dummy.position.set(jx, 3.5, frontZ + 0.35);
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          rafterRef.current.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      for (const rx of eaveRafterXs) {
+        dummy.position.set(rx, height + 0.12, frontZ + 0.3);
+        dummy.rotation.set(roofPitch, 0, 0);
+        dummy.updateMatrix();
+        rafterRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      rafterRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [eaveRafterXs, floors, frontZ, hasBalcony, height, roofPitch, width]);
 
   return (
     <group name={spec.id} position={spec.position} rotation={[0, spec.rotationY, 0]}>
@@ -280,7 +335,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         <mesh material={woodMat}>
           <boxGeometry args={[2.35, 0.52, 0.08]} />
         </mesh>
-        <mesh position={[0, 0, 0.045]} material={SIGNBOARD_INNER_MAT}>
+        <mesh position={[0, 0, 0.045]} material={isAssemblyHall ? ASSEMBLY_SIGN_MAT : SIGNBOARD_INNER_MAT}>
           <boxGeometry args={[2.18, 0.38, 0.02]} />
         </mesh>
         {signText && (
@@ -317,13 +372,6 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
       {/* 2nd Floor Cantilevered Balcony, Exposed Joists & Louvered Shutters */}
       {floors === 2 && (
         <group position={[0, 3.55, 0]}>
-          {/* Exposed Timber Floor Joists (Xà gồ hiên) */}
-          {eaveRafterXs.map((jx, idx) => (
-            <mesh key={idx} position={[jx, -0.05, frontZ + 0.35]} material={woodMat} castShadow>
-              <boxGeometry args={[0.1, 0.14, 0.9]} />
-            </mesh>
-          ))}
-
           {/* Balcony Deck */}
           <mesh position={[0, 0.06, frontZ + 0.42]} material={warmWoodMat} castShadow receiveShadow>
             <boxGeometry args={[width + 0.1, 0.1, 0.96]} />
@@ -338,15 +386,10 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
               <mesh position={[0, -0.34, 0]} material={woodMat} castShadow>
                 <boxGeometry args={[width * 0.94, 0.06, 0.08]} />
               </mesh>
-              {/* Turned Balusters (no individual castShadow to cut shadow draw calls) */}
-              {Array.from({ length: 13 }).map((_, idx) => {
-                const bx = -width * 0.44 + (idx * width * 0.88) / 12;
-                return (
-                  <mesh key={idx} position={[bx, 0.02, 0]} material={warmWoodMat}>
-                    <cylinderGeometry args={[0.028, 0.032, 0.72, 6]} />
-                  </mesh>
-                );
-              })}
+              {/* Instanced Turned Balusters (1 draw call) */}
+              <instancedMesh ref={balusterRef} args={[undefined, undefined, 13]} material={warmWoodMat}>
+                <cylinderGeometry args={[0.028, 0.032, 0.72, 6]} />
+              </instancedMesh>
 
               {/* Cascading Bougainvillea Vines on selected 2-story balconies */}
               {hasBalconyFlowers && (
@@ -368,34 +411,38 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
             </group>
           )}
 
+          {/* Traditional Circular Medallion Ornament between upper windows */}
+          <group position={[0, 1.15, frontZ + 0.04]}>
+            <mesh material={woodMat}>
+              <torusGeometry args={[0.36, 0.045, 6, 14]} />
+            </mesh>
+            <mesh material={warmWoodMat}>
+              <boxGeometry args={[0.66, 0.05, 0.04]} />
+            </mesh>
+            <mesh material={warmWoodMat}>
+              <boxGeometry args={[0.05, 0.66, 0.04]} />
+            </mesh>
+          </group>
+
           {/* Upper Floor Recessed Louvered Windows */}
           {[-width * 0.25, width * 0.25].map((wx, idx) => (
             <group key={idx} position={[wx, 1.05, frontZ + 0.02]}>
-              {/* Window Frame */}
               <mesh material={woodMat} castShadow>
                 <boxGeometry args={[1.28, 1.48, 0.1]} />
               </mesh>
-              {/* Inner Louvered Shutters */}
-              <mesh position={[0, 0, 0.03]} material={warmWoodMat} castShadow>
+              <mesh position={[0, 0, 0.03]} material={warmWoodMat}>
                 <boxGeometry args={[1.08, 1.28, 0.07]} />
               </mesh>
-              {/* Horizontal Louver Slats */}
-              {[-0.4, -0.2, 0, 0.2, 0.4].map((ly, sIdx) => (
-                <mesh
-                  key={sIdx}
-                  position={[0, ly, 0.07]}
-                  rotation={[0.35, 0, 0]}
-                  material={woodMat}
-                >
-                  <boxGeometry args={[1.02, 0.05, 0.04]} />
-                </mesh>
-              ))}
-              {/* Stone Window Sill */}
-              <mesh position={[0, -0.78, 0.06]} material={stoneMat} castShadow>
+              <mesh position={[0, -0.78, 0.06]} material={stoneMat}>
                 <boxGeometry args={[1.4, 0.1, 0.2]} />
               </mesh>
             </group>
           ))}
+
+          {/* Instanced Louver Slats (1 draw call for both windows) */}
+          <instancedMesh ref={louverRef} args={[undefined, undefined, 10]} material={woodMat}>
+            <boxGeometry args={[1.02, 0.05, 0.04]} />
+          </instancedMesh>
         </group>
       )}
 
@@ -439,17 +486,14 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
       {/* Fine Architectural Details under LOD (Hidden beyond 42m to boost FPS) */}
       <Detailed distances={[0, 42]}>
         <group>
-          {/* Eave Rafters under Roof Overhang */}
-          {eaveRafterXs.map((rx, idx) => (
-            <mesh
-              key={idx}
-              position={[rx, height + 0.12, frontZ + 0.3]}
-              rotation={[roofPitch, 0, 0]}
-              material={woodMat}
-            >
-              <boxGeometry args={[0.09, 0.1, 1.1]} />
-            </mesh>
-          ))}
+          {/* Instanced Eave Rafters & Balcony Joists (1 draw call) */}
+          <instancedMesh
+            ref={rafterRef}
+            args={[undefined, undefined, eaveRafterXs.length * (floors === 2 ? 2 : 1)]}
+            material={woodMat}
+          >
+            <boxGeometry args={[0.095, 0.12, 1.02]} />
+          </instancedMesh>
 
           {/* Instanced 3D Yin-Yang Roof Tiles (base roof already casts shadow) */}
           <instancedMesh

@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
-import { useGLTF } from '@react-three/drei';
+import { Detailed, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import {
@@ -121,11 +121,14 @@ function WoodenBench({
   return (
     <RigidBody type="fixed" position={position} rotation={[0, rotationY, 0]} colliders={false}>
       <CuboidCollider args={[0.62, 0.45, 0.28]} position={[0, 0.45, 0]} />
-      <AssetErrorBoundary fallback={fallbackBench}>
-        <Suspense fallback={fallbackBench}>
-          <GltfModel url={BENCH_GLTF_URL} scale={1.12} castShadow receiveShadow />
-        </Suspense>
-      </AssetErrorBoundary>
+      <Detailed distances={[0, 28]}>
+        <AssetErrorBoundary fallback={fallbackBench}>
+          <Suspense fallback={fallbackBench}>
+            <GltfModel url={BENCH_GLTF_URL} scale={1.12} castShadow receiveShadow />
+          </Suspense>
+        </AssetErrorBoundary>
+        {fallbackBench}
+      </Detailed>
     </RigidBody>
   );
 }
@@ -158,11 +161,14 @@ function TerracottaPlanter({
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
       <CuboidCollider args={[0.32, 0.45, 0.32]} position={[0, 0.45, 0]} />
-      <AssetErrorBoundary fallback={fallbackPlanter}>
-        <Suspense fallback={fallbackPlanter}>
-          <GltfModel url={PLANTER_GLTF_URL} scale={1.38} castShadow receiveShadow />
-        </Suspense>
-      </AssetErrorBoundary>
+      <Detailed distances={[0, 24]}>
+        <AssetErrorBoundary fallback={fallbackPlanter}>
+          <Suspense fallback={fallbackPlanter}>
+            <GltfModel url={PLANTER_GLTF_URL} scale={1.38} castShadow receiveShadow />
+          </Suspense>
+        </AssetErrorBoundary>
+        {fallbackPlanter}
+      </Detailed>
     </RigidBody>
   );
 }
@@ -193,17 +199,20 @@ function VintageStreetLamp({
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
       <CuboidCollider args={[0.16, 1.9, 0.16]} position={[0, 1.9, 0]} />
-      <AssetErrorBoundary fallback={fallbackLamp}>
-        <Suspense fallback={fallbackLamp}>
-          <GltfModel
-            url={LAMP_GLTF_URL}
-            rotation={[0, side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
-            scale={0.95}
-            castShadow
-            receiveShadow
-          />
-        </Suspense>
-      </AssetErrorBoundary>
+      <Detailed distances={[0, 32]}>
+        <AssetErrorBoundary fallback={fallbackLamp}>
+          <Suspense fallback={fallbackLamp}>
+            <GltfModel
+              url={LAMP_GLTF_URL}
+              rotation={[0, side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
+              scale={0.95}
+              castShadow
+              receiveShadow
+            />
+          </Suspense>
+        </AssetErrorBoundary>
+        {fallbackLamp}
+      </Detailed>
     </RigidBody>
   );
 }
