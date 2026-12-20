@@ -12,6 +12,8 @@ import type {
   CameraMode,
   GameScreenState,
   GraphicsQuality,
+  LandmarkSpec,
+  NpcSpec,
   PerformanceStats,
   PlayerTelemetry,
   TimeOfDay,
@@ -20,8 +22,11 @@ import { TIME_PHASE_HOURS } from './types/game';
 import { GameHud } from './ui/GameHud';
 import { LoadingOverlay, SceneErrorFallback } from './ui/LoadingOverlay';
 import { MainMenu } from './ui/MainMenu';
+import { TourismModal } from './ui/TourismModal';
+import type { NearbyInteractionTarget } from './world/components/LandmarkMarkers';
 import { PerformanceMonitor } from './world/components/PerformanceMonitor';
 import { WorldScene } from './world/components/WorldScene';
+import { HOI_AN_LANDMARKS } from './world/data/hoiAnLandmarks';
 import { HOI_AN_STREET_ZONE } from './world/data/hoiAnStreetZone';
 
 interface RootErrorBoundaryState {
@@ -70,17 +75,55 @@ export function App() {
   const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>('high');
   const [showPerfHud, setShowPerfHud] = useState(true);
   const [perfStats, setPerfStats] = useState<PerformanceStats | null>(null);
+  const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
+  const [nearbyTarget, setNearbyTarget] = useState<NearbyInteractionTarget>(null);
+  const [selectedLandmark, setSelectedLandmark] = useState<{
+    landmark: LandmarkSpec;
+    isNew: boolean;
+  } | null>(null);
+  const [activeNpcChat, setActiveNpcChat] = useState<NpcSpec | null>(null);
+
+  const handleInteract = useCallback(() => {
+    if (selectedLandmark) {
+      setSelectedLandmark(null);
+      return;
+    }
+    if (activeNpcChat) {
+      setActiveNpcChat(null);
+      return;
+    }
+    if (!nearbyTarget) return;
+
+    if (nearbyTarget.kind === 'landmark') {
+      if (document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+      const lm = nearbyTarget.landmark;
+      const isNew = !discoveredIds.includes(lm.id);
+      if (isNew) {
+        setDiscoveredIds((prev) => (prev.includes(lm.id) ? prev : [...prev, lm.id]));
+      }
+      setSelectedLandmark({ landmark: lm, isNew });
+    } else if (nearbyTarget.kind === 'npc') {
+      setActiveNpcChat(nearbyTarget.npc);
+    }
+  }, [activeNpcChat, discoveredIds, nearbyTarget, selectedLandmark]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'F3') {
         e.preventDefault();
         setShowPerfHud((prev) => !prev);
+      } else if (e.code === 'KeyE' && !e.repeat && screenState === 'playing') {
+        e.preventDefault();
+        handleInteract();
+      } else if (e.code === 'Escape' && selectedLandmark) {
+        setSelectedLandmark(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [handleInteract, screenState, selectedLandmark]);
 
   const handleCycleQuality = useCallback(() => {
     setGraphicsQuality((prev) =>
@@ -172,6 +215,9 @@ export function App() {
                   timeHoursRef={timeHoursRef}
                   autoCycle={autoCycle}
                   graphicsQuality={graphicsQuality}
+                  discoveredIds={discoveredIds}
+                  activeChatNpcId={activeNpcChat?.id ?? null}
+                  onNearbyChange={setNearbyTarget}
                   onAssetError={handleAssetError}
                 />
 
@@ -216,12 +262,27 @@ export function App() {
           showPerfHud={showPerfHud}
           perfStats={perfStats}
           telemetry={telemetry}
+          discoveredIds={discoveredIds}
+          nearbyTarget={nearbyTarget}
+          activeNpcChat={activeNpcChat}
+          onInteract={handleInteract}
+          onCloseNpcChat={() => setActiveNpcChat(null)}
           onToggleCamera={handleToggleCamera}
           onToggleTimeOfDay={handleToggleTime}
           onToggleAutoCycle={handleToggleAutoCycle}
           onCycleQuality={handleCycleQuality}
           onTogglePerfHud={handleTogglePerfHud}
           onExitToMenu={handleExitToMenu}
+        />
+      )}
+
+      {selectedLandmark && (
+        <TourismModal
+          landmark={selectedLandmark.landmark}
+          isNewlyDiscovered={selectedLandmark.isNew}
+          discoveredCount={discoveredIds.length}
+          totalLandmarks={HOI_AN_LANDMARKS.length}
+          onClose={() => setSelectedLandmark(null)}
         />
       )}
     </div>

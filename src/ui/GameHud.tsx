@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Award,
   Camera,
+  CheckCircle2,
+  Circle,
   Clock,
   Compass,
   LogOut,
+  MapPin,
+  MessageCircle,
   Moon,
   Pause,
   Play,
@@ -16,11 +21,14 @@ import {
 import type {
   CameraMode,
   GraphicsQuality,
+  NpcSpec,
   PerformanceStats,
   PlayerTelemetry,
   TimeOfDay,
 } from '../types/game';
 import { TIME_PHASE_HOURS, TIME_PHASE_LABELS } from '../types/game';
+import type { NearbyInteractionTarget } from '../world/components/LandmarkMarkers';
+import { HOI_AN_LANDMARKS, getQuestRewardBadge } from '../world/data/hoiAnLandmarks';
 import { formatGameClock, subscribeGameClock } from '../world/systems/dayNightCycle';
 
 interface GameHudProps {
@@ -32,6 +40,11 @@ interface GameHudProps {
   showPerfHud: boolean;
   perfStats: PerformanceStats | null;
   telemetry: PlayerTelemetry | null;
+  discoveredIds: string[];
+  nearbyTarget: NearbyInteractionTarget;
+  activeNpcChat: NpcSpec | null;
+  onInteract: () => void;
+  onCloseNpcChat: () => void;
   onToggleCamera: () => void;
   onToggleTimeOfDay: () => void;
   onToggleAutoCycle: () => void;
@@ -62,6 +75,11 @@ export const GameHud: React.FC<GameHudProps> = ({
   showPerfHud,
   perfStats,
   telemetry,
+  discoveredIds,
+  nearbyTarget,
+  activeNpcChat,
+  onInteract,
+  onCloseNpcChat,
   onToggleCamera,
   onToggleTimeOfDay,
   onToggleAutoCycle,
@@ -72,6 +90,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   const isFirstPerson = cameraMode === 'first-person';
   const [clockText, setClockText] = useState(() => formatGameClock(TIME_PHASE_HOURS[timeOfDay]));
   const [livePhase, setLivePhase] = useState<TimeOfDay>(timeOfDay);
+  const [showQuestList, setShowQuestList] = useState(false);
+
+  const rewardBadge = getQuestRewardBadge(discoveredIds.length, HOI_AN_LANDMARKS.length);
 
   useEffect(() => {
     setLivePhase(timeOfDay);
@@ -157,6 +178,18 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           <button
             type="button"
+            className="hud-btn"
+            onClick={() => setShowQuestList((prev) => !prev)}
+            title="Xem danh sách nhiệm vụ khám phá Hội An"
+          >
+            <Award size={15} color="#FBBF24" />
+            <span>
+              Khám phá {discoveredIds.length}/{HOI_AN_LANDMARKS.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
             className="hud-btn danger"
             onClick={onExitToMenu}
             title="Quay lại màn hình chính"
@@ -166,6 +199,52 @@ export const GameHud: React.FC<GameHudProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Compact Quest Tracker Panel */}
+      {showQuestList && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 78,
+            right: 20,
+            width: 268,
+            background: 'rgba(20, 17, 15, 0.86)',
+            color: '#F5EFE6',
+            border: '1px solid rgba(245, 196, 81, 0.28)',
+            borderRadius: 12,
+            padding: '12px 14px',
+            fontSize: 12.5,
+            backdropFilter: 'blur(8px)',
+            zIndex: 25,
+          }}
+        >
+          <div style={{ fontWeight: 700, color: '#F5C451', marginBottom: 4 }}>
+            Nhiệm vụ Khám phá Hội An ({discoveredIds.length}/{HOI_AN_LANDMARKS.length})
+          </div>
+          <div style={{ fontSize: 11.5, color: '#FCD34D', marginBottom: 8 }}>
+            Huy hiệu: <strong>{rewardBadge}</strong>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {HOI_AN_LANDMARKS.map((lm) => {
+              const done = discoveredIds.includes(lm.id);
+              return (
+                <div
+                  key={lm.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    color: done ? '#6EE7B7' : '#D6CFC4',
+                  }}
+                >
+                  {done ? <CheckCircle2 size={14} /> : <Circle size={14} style={{ opacity: 0.55 }} />}
+                  <span>{lm.name}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Performance HUD (F3) */}
       {showPerfHud && (
@@ -199,12 +278,93 @@ export const GameHud: React.FC<GameHudProps> = ({
       {/* Center Crosshair in First Person */}
       {isFirstPerson && <div className="hud-crosshair" />}
 
+      {/* NPC Speech Bubble */}
+      {activeNpcChat && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 84,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            maxWidth: 460,
+            width: 'calc(100% - 32px)',
+            background: 'rgba(24, 19, 15, 0.92)',
+            border: '1px solid rgba(245, 196, 81, 0.42)',
+            borderRadius: 12,
+            padding: '12px 16px',
+            color: '#F8F4EC',
+            boxShadow: '0 14px 34px rgba(0,0,0,0.45)',
+            zIndex: 26,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <span style={{ fontWeight: 700, fontSize: 13, color: '#FBBF24', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <MessageCircle size={14} />
+              {activeNpcChat.name} ({activeNpcChat.roleLabel})
+            </span>
+            <button
+              type="button"
+              onClick={onCloseNpcChat}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#CBD5E1',
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
+            >
+              Đóng
+            </button>
+          </div>
+          <p style={{ fontSize: 13.5, lineHeight: 1.45, color: '#EFE8DC' }}>{activeNpcChat.greeting}</p>
+        </div>
+      )}
+
+      {/* Nearby Interaction Prompt (E key) */}
+      {nearbyTarget && !activeNpcChat && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 66,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 25,
+          }}
+        >
+          <button
+            type="button"
+            onClick={onInteract}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'rgba(217, 119, 6, 0.92)',
+              color: '#FFF',
+              border: '1px solid rgba(253, 224, 71, 0.5)',
+              borderRadius: 999,
+              padding: '8px 18px',
+              fontSize: 13.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            }}
+          >
+            <MapPin size={15} />
+            <span>
+              {nearbyTarget.kind === 'landmark'
+                ? `Nhấn [E] để khám phá: ${nearbyTarget.landmark.name}`
+                : `Nhấn [E] để trò chuyện với ${nearbyTarget.npc.name}`}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Bottom Controls Hint */}
       <div className="hud-bottom">
         <div className="hud-hint-pill">
           {telemetry?.pointerLocked
-            ? 'ESC: Mở khóa chuột • WASD: Di chuyển • Shift: Chạy • V: Đổi góc nhìn'
-            : 'Nhấp vào khung hình 3D (hoặc giữ chuột trái kéo) để xoay camera • WASD để đi bộ'}
+            ? 'ESC: Mở khóa chuột • WASD: Di chuyển • E: Tương tác • V: Đổi góc nhìn • F3: Hiệu năng'
+            : 'Nhấp vào khung hình 3D để xoay camera • WASD để đi bộ • E để khám phá địa danh'}
         </div>
       </div>
     </div>

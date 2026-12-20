@@ -94,3 +94,31 @@ export interface PlayerTelemetry {
   isGrounded: boolean;
 }
 
+export interface LandmarkSpec {
+  id: string;
+  name: string;
+  category: string;
+  position: [number, number, number];
+  radius: number;
+  summary: string;
+  history: string;
+  funFacts: string[];
+  accentColor: string;
+  badgeTitle: string;
+}
+
+export type NpcRole = 'tourist' | 'local' | 'vendor';
+
+export interface NpcSpec {
+  id: string;
+  name: string;
+  role: NpcRole;
+  roleLabel: string;
+  greeting: string;
+  shirtColor: string;
+  pantsColor: string;
+  hasHat: boolean;
+  waypoints: Array<[number, number, number]>;
+  speed: number;
+}
+
