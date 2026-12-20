@@ -292,6 +292,7 @@ const InnerGlbCharacter: React.FC<HoiAnCharacterRigProps> = React.memo(
     useEffect(() => {
       return () => {
         mixer.stopAllAction();
+        currentActionRef.current = null;
       };
     }, [mixer]);
 
@@ -316,8 +317,10 @@ const InnerGlbCharacter: React.FC<HoiAnCharacterRigProps> = React.memo(
           oarGroupRef.current.rotation.x = r * 0.25;
         }
       } else if (animState === 'chat') {
-        if (bones.head) bones.head.rotation.y = Math.sin(t * 1.9) * 0.14;
-        if (bones.upperArmR) bones.upperArmR.rotation.x = -0.45 + Math.sin(t * 2.8) * 0.22;
+        if (bones.head) {
+          bones.head.rotation.y = Math.sin(t * 1.9) * 0.14;
+          bones.head.rotation.x = Math.sin(t * 3.1) * 0.08;
+        }
       } else if (animState === 'photo' && flashRef.current) {
         const cycle = t % 4.2;
         flashRef.current.visible = cycle > 3.85 && cycle < 3.98;
