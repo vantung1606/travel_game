@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import type { MapZoneConfig, TimeOfDay } from '../../types/game';
+import type { GraphicsQuality, MapZoneConfig, TimeOfDay } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import { HoiAnHouse } from './HoiAnHouse';
 import { HoiAnLantern } from './HoiAnLantern';
@@ -10,17 +10,19 @@ import { StreetEnvironment } from './StreetEnvironment';
 interface WorldSceneProps {
   zone: MapZoneConfig;
   timeOfDay: TimeOfDay;
+  graphicsQuality?: GraphicsQuality;
   onAssetError?: (error: Error) => void;
 }
 
 export const WorldScene: React.FC<WorldSceneProps> = ({
   zone,
   timeOfDay,
+  graphicsQuality = 'high',
   onAssetError,
 }) => {
   return (
     <>
-      <NaturalLighting timeOfDay={timeOfDay} />
+      <NaturalLighting timeOfDay={timeOfDay} graphicsQuality={graphicsQuality} />
 
       <StreetEnvironment
         streetLength={zone.streetLength}

@@ -4,6 +4,14 @@ export type CameraMode = 'first-person' | 'third-person';
 
 export type TimeOfDay = 'morning' | 'golden-hour';
 
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+export interface PerformanceStats {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+}
+
 export interface Vec3 {
   x: number;
   y: number;

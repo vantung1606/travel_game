@@ -1,12 +1,16 @@
 import React from 'react';
 import { ContactShadows, Environment, Sky } from '@react-three/drei';
-import type { TimeOfDay } from '../../types/game';
+import type { GraphicsQuality, TimeOfDay } from '../../types/game';
 
 interface NaturalLightingProps {
   timeOfDay: TimeOfDay;
+  graphicsQuality?: GraphicsQuality;
 }
 
-export const NaturalLighting: React.FC<NaturalLightingProps> = ({ timeOfDay }) => {
+export const NaturalLighting: React.FC<NaturalLightingProps> = ({
+  timeOfDay,
+  graphicsQuality = 'high',
+}) => {
   const isGolden = timeOfDay === 'golden-hour';
 
   const sunPosition: [number, number, number] = isGolden ? [32, 16, -24] : [26, 38, 18];
@@ -37,14 +41,14 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = ({ timeOfDay }) =
       />
       <ambientLight intensity={ambientIntensity} color="#FFF8EE" />
 
-      {/* Main Sunlight with high-resolution soft shadows */}
+      {/* Main Sunlight with soft shadows */}
       <directionalLight
         position={sunPosition}
         intensity={sunIntensity}
         color={sunColor}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        castShadow={graphicsQuality !== 'low'}
+        shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
+        shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
         shadow-camera-near={1}
         shadow-camera-far={130}
         shadow-camera-left={-45}
@@ -56,15 +60,17 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = ({ timeOfDay }) =
       />
 
       {/* Grounded contact shadows for realistic depth */}
-      <ContactShadows
-        position={[0, 0.015, 0]}
-        opacity={0.42}
-        scale={75}
-        blur={1.8}
-        far={8}
-        resolution={512}
-        frames={1}
-      />
+      {graphicsQuality === 'high' && (
+        <ContactShadows
+          position={[0, 0.015, 0]}
+          opacity={0.42}
+          scale={75}
+          blur={1.8}
+          far={8}
+          resolution={512}
+          frames={1}
+        />
+      )}
 
       {/* Subtle PBR environment reflections */}
       <Environment preset={isGolden ? 'sunset' : 'park'} environmentIntensity={0.45} />

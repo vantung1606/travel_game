@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useMemo, useState } from 'react';
+import { Component, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { KeyboardControls } from '@react-three/drei';
@@ -8,10 +8,18 @@ import * as THREE from 'three';
 
 import { Controls, PlayerController } from './player/PlayerController';
 import type { ControlName } from './player/PlayerController';
-import type { CameraMode, GameScreenState, PlayerTelemetry, TimeOfDay } from './types/game';
+import type {
+  CameraMode,
+  GameScreenState,
+  GraphicsQuality,
+  PerformanceStats,
+  PlayerTelemetry,
+  TimeOfDay,
+} from './types/game';
 import { GameHud } from './ui/GameHud';
 import { LoadingOverlay, SceneErrorFallback } from './ui/LoadingOverlay';
 import { MainMenu } from './ui/MainMenu';
+import { PerformanceMonitor } from './world/components/PerformanceMonitor';
 import { WorldScene } from './world/components/WorldScene';
 import { HOI_AN_STREET_ZONE } from './world/data/hoiAnStreetZone';
 
@@ -56,6 +64,26 @@ export function App() {
   const [telemetry, setTelemetry] = useState<PlayerTelemetry | null>(null);
   const [sceneKey, setSceneKey] = useState(0);
   const [assetError, setAssetError] = useState<string | null>(null);
+  const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>('high');
+  const [showPerfHud, setShowPerfHud] = useState(true);
+  const [perfStats, setPerfStats] = useState<PerformanceStats | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'F3') {
+        e.preventDefault();
+        setShowPerfHud((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleCycleQuality = useCallback(() => {
+    setGraphicsQuality((prev) =>
+      prev === 'high' ? 'medium' : prev === 'medium' ? 'low' : 'high',
+    );
+  }, []);
 
   const activeZone = HOI_AN_STREET_ZONE;
 
@@ -93,8 +121,8 @@ export function App() {
           <Suspense fallback={<LoadingOverlay />}>
             <Canvas
               key={sceneKey}
-              shadows
-              dpr={[1, 2]}
+              shadows={graphicsQuality !== 'low'}
+              dpr={graphicsQuality === 'high' ? [1, 2] : graphicsQuality === 'medium' ? [1, 1.5] : [1, 1]}
               camera={{
                 fov: 62,
                 near: 0.1,
@@ -108,10 +136,15 @@ export function App() {
                 toneMappingExposure: 1.0,
               }}
             >
+              <PerformanceMonitor
+                enabled={screenState === 'playing' && showPerfHud}
+                onStats={setPerfStats}
+              />
               <Physics gravity={[0, -18, 0]}>
                 <WorldScene
                   zone={activeZone}
                   timeOfDay={timeOfDay}
+                  graphicsQuality={graphicsQuality}
                   onAssetError={(err) => setAssetError(err.message)}
                 />
 
@@ -151,9 +184,14 @@ export function App() {
           zoneName={activeZone.name}
           cameraMode={cameraMode}
           timeOfDay={timeOfDay}
+          graphicsQuality={graphicsQuality}
+          showPerfHud={showPerfHud}
+          perfStats={perfStats}
           telemetry={telemetry}
           onToggleCamera={handleToggleCamera}
           onToggleTimeOfDay={handleToggleTime}
+          onCycleQuality={handleCycleQuality}
+          onTogglePerfHud={() => setShowPerfHud((prev) => !prev)}
           onExitToMenu={handleExitToMenu}
         />
       )}

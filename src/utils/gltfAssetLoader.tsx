@@ -34,19 +34,27 @@ export const GltfModel: React.FC<GltfModelProps> = ({
         const mesh = child as THREE.Mesh;
         mesh.castShadow = castShadow;
         mesh.receiveShadow = receiveShadow;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of mats) {
+          if (mat && (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const std = mat as THREE.MeshStandardMaterial;
+            for (const tex of [std.map, std.normalMap, std.roughnessMap, std.aoMap, std.metalnessMap]) {
+              if (tex) {
+                tex.generateMipmaps = true;
+                tex.minFilter = THREE.LinearMipmapLinearFilter;
+                tex.magFilter = THREE.LinearFilter;
+              }
+            }
+          }
+        }
       }
     });
     return clone;
   }, [gltf.scene, castShadow, receiveShadow]);
 
+  // Do not dispose shared geometry/textures owned by useGLTF cache on unmount
   useEffect(() => {
-    return () => {
-      clonedScene.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          (child as THREE.Mesh).geometry?.dispose();
-        }
-      });
-    };
+    return () => {};
   }, [clonedScene]);
 
   return (

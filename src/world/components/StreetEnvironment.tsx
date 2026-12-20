@@ -1,12 +1,22 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import {
   getCobbleStreetMaterial,
   getDarkWoodMaterial,
   getSidewalkMaterial,
   getStonePlinthMaterial,
 } from '../materials/hoiAnPbrMaterials';
+
+const BENCH_GLTF_URL = '/models/painted_wooden_bench/painted_wooden_bench.gltf';
+const PLANTER_GLTF_URL = '/models/potted_plant_02/potted_plant_02.gltf';
+const LAMP_GLTF_URL = '/models/street_lamp_01/street_lamp_01.gltf';
+
+useGLTF.preload(BENCH_GLTF_URL);
+useGLTF.preload(PLANTER_GLTF_URL);
+useGLTF.preload(LAMP_GLTF_URL);
 
 interface StreetEnvironmentProps {
   streetLength: number;
@@ -77,43 +87,45 @@ function WoodenBench({
   woodMat: THREE.MeshStandardMaterial;
   ironMat: THREE.MeshStandardMaterial;
 }) {
+  const fallbackBench = (
+    <group>
+      {[-0.12, 0, 0.12].map((zOff, i) => (
+        <mesh key={`seat-${i}`} position={[0, 0.44, zOff]} material={woodMat} castShadow receiveShadow>
+          <boxGeometry args={[1.4, 0.035, 0.095]} />
+        </mesh>
+      ))}
+      {[0.64, 0.78].map((yOff, i) => (
+        <mesh
+          key={`back-${i}`}
+          position={[0, yOff, -0.18]}
+          rotation={[-0.15, 0, 0]}
+          material={woodMat}
+          castShadow
+        >
+          <boxGeometry args={[1.4, 0.09, 0.032]} />
+        </mesh>
+      ))}
+      {[-0.56, 0.56].map((xOff, i) => (
+        <group key={`leg-${i}`} position={[xOff, 0, 0]}>
+          <mesh position={[0, 0.22, 0.14]} material={ironMat} castShadow>
+            <boxGeometry args={[0.05, 0.44, 0.05]} />
+          </mesh>
+          <mesh position={[0, 0.42, -0.17]} material={ironMat} castShadow>
+            <boxGeometry args={[0.05, 0.84, 0.05]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+
   return (
     <RigidBody type="fixed" position={position} rotation={[0, rotationY, 0]} colliders={false}>
-      <CuboidCollider args={[0.72, 0.42, 0.28]} position={[0, 0.42, 0]} />
-      <group>
-        {/* Seat slats */}
-        {[-0.12, 0, 0.12].map((zOff, i) => (
-          <mesh key={`seat-${i}`} position={[0, 0.44, zOff]} material={woodMat} castShadow receiveShadow>
-            <boxGeometry args={[1.4, 0.035, 0.095]} />
-          </mesh>
-        ))}
-        {/* Backrest slats */}
-        {[0.64, 0.78].map((yOff, i) => (
-          <mesh
-            key={`back-${i}`}
-            position={[0, yOff, -0.18]}
-            rotation={[-0.15, 0, 0]}
-            material={woodMat}
-            castShadow
-          >
-            <boxGeometry args={[1.4, 0.09, 0.032]} />
-          </mesh>
-        ))}
-        {/* Cast-iron legs */}
-        {[-0.56, 0.56].map((xOff, i) => (
-          <group key={`leg-${i}`} position={[xOff, 0, 0]}>
-            <mesh position={[0, 0.22, 0.14]} material={ironMat} castShadow>
-              <boxGeometry args={[0.05, 0.44, 0.05]} />
-            </mesh>
-            <mesh position={[0, 0.42, -0.17]} material={ironMat} castShadow>
-              <boxGeometry args={[0.05, 0.84, 0.05]} />
-            </mesh>
-            <mesh position={[0, 0.2, -0.01]} material={ironMat}>
-              <boxGeometry args={[0.04, 0.04, 0.32]} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      <CuboidCollider args={[0.62, 0.45, 0.28]} position={[0, 0.45, 0]} />
+      <AssetErrorBoundary fallback={fallbackBench}>
+        <Suspense fallback={fallbackBench}>
+          <GltfModel url={BENCH_GLTF_URL} scale={1.12} castShadow receiveShadow />
+        </Suspense>
+      </AssetErrorBoundary>
     </RigidBody>
   );
 }
@@ -129,33 +141,28 @@ function TerracottaPlanter({
   soilMat: THREE.MeshStandardMaterial;
   leafMat: THREE.MeshStandardMaterial;
 }) {
+  const fallbackPlanter = (
+    <group>
+      <mesh position={[0, 0.26, 0]} material={clayMat} castShadow receiveShadow>
+        <cylinderGeometry args={[0.3, 0.21, 0.52, 14]} />
+      </mesh>
+      <mesh position={[0, 0.5, 0]} material={soilMat}>
+        <cylinderGeometry args={[0.27, 0.27, 0.03, 12]} />
+      </mesh>
+      <mesh position={[0, 0.72, 0]} material={leafMat} castShadow>
+        <dodecahedronGeometry args={[0.28, 1]} />
+      </mesh>
+    </group>
+  );
+
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
       <CuboidCollider args={[0.32, 0.45, 0.32]} position={[0, 0.45, 0]} />
-      <group>
-        {/* Pot body */}
-        <mesh position={[0, 0.26, 0]} material={clayMat} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.21, 0.52, 14]} />
-        </mesh>
-        {/* Rim */}
-        <mesh position={[0, 0.51, 0]} material={clayMat} castShadow>
-          <cylinderGeometry args={[0.33, 0.31, 0.07, 14]} />
-        </mesh>
-        {/* Soil */}
-        <mesh position={[0, 0.5, 0]} material={soilMat}>
-          <cylinderGeometry args={[0.27, 0.27, 0.03, 12]} />
-        </mesh>
-        {/* Tropical bush */}
-        <mesh position={[0, 0.72, 0]} material={leafMat} castShadow>
-          <dodecahedronGeometry args={[0.28, 1]} />
-        </mesh>
-        <mesh position={[0.14, 0.64, 0.1]} material={leafMat} castShadow>
-          <dodecahedronGeometry args={[0.18, 1]} />
-        </mesh>
-        <mesh position={[-0.14, 0.65, -0.08]} material={leafMat} castShadow>
-          <dodecahedronGeometry args={[0.19, 1]} />
-        </mesh>
-      </group>
+      <AssetErrorBoundary fallback={fallbackPlanter}>
+        <Suspense fallback={fallbackPlanter}>
+          <GltfModel url={PLANTER_GLTF_URL} scale={1.38} castShadow receiveShadow />
+        </Suspense>
+      </AssetErrorBoundary>
     </RigidBody>
   );
 }
@@ -172,31 +179,31 @@ function VintageStreetLamp({
   side: -1 | 1;
 }) {
   const armDir = side === -1 ? 1 : -1;
+  const fallbackLamp = (
+    <group>
+      <mesh position={[0, 1.85, 0]} material={ironMat} castShadow>
+        <cylinderGeometry args={[0.045, 0.075, 2.9, 10]} />
+      </mesh>
+      <mesh position={[armDir * 0.48, 3.12, 0]} material={glassMat}>
+        <cylinderGeometry args={[0.1, 0.08, 0.22, 6]} />
+      </mesh>
+    </group>
+  );
+
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
-      <CuboidCollider args={[0.14, 1.8, 0.14]} position={[0, 1.8, 0]} />
-      <group>
-        {/* Base plinth */}
-        <mesh position={[0, 0.22, 0]} material={ironMat} castShadow>
-          <cylinderGeometry args={[0.11, 0.16, 0.44, 10]} />
-        </mesh>
-        {/* Post */}
-        <mesh position={[0, 1.85, 0]} material={ironMat} castShadow>
-          <cylinderGeometry args={[0.045, 0.075, 2.9, 10]} />
-        </mesh>
-        {/* Curved bracket arm */}
-        <mesh position={[armDir * 0.26, 3.22, 0]} rotation={[0, 0, armDir * -1.25]} material={ironMat} castShadow>
-          <cylinderGeometry args={[0.025, 0.03, 0.56, 8]} />
-        </mesh>
-        {/* Lantern cap */}
-        <mesh position={[armDir * 0.48, 3.28, 0]} material={ironMat} castShadow>
-          <coneGeometry args={[0.18, 0.14, 6]} />
-        </mesh>
-        {/* Warm glass core */}
-        <mesh position={[armDir * 0.48, 3.12, 0]} material={glassMat}>
-          <cylinderGeometry args={[0.1, 0.08, 0.22, 6]} />
-        </mesh>
-      </group>
+      <CuboidCollider args={[0.16, 1.9, 0.16]} position={[0, 1.9, 0]} />
+      <AssetErrorBoundary fallback={fallbackLamp}>
+        <Suspense fallback={fallbackLamp}>
+          <GltfModel
+            url={LAMP_GLTF_URL}
+            rotation={[0, side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
+            scale={0.95}
+            castShadow
+            receiveShadow
+          />
+        </Suspense>
+      </AssetErrorBoundary>
     </RigidBody>
   );
 }

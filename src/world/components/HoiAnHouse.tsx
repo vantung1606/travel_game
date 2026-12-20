@@ -115,6 +115,23 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
         <boxGeometry args={[width + 0.08, 0.1, recessDepth + 0.28]} />
       </mesh>
 
+      {/* Bậc tam cấp 3 bậc bằng đá trước hiên chính */}
+      {[
+        { y: 0.24, z: frontZ + 0.18, h: 0.14, d: 0.28, w: width * 0.48 },
+        { y: 0.17, z: frontZ + 0.4, h: 0.12, d: 0.24, w: width * 0.52 },
+        { y: 0.1, z: frontZ + 0.6, h: 0.1, d: 0.22, w: width * 0.56 },
+      ].map((step, idx) => (
+        <mesh
+          key={`tam-cap-${idx}`}
+          position={[0, step.y, step.z]}
+          material={stoneMat}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[step.w, step.h, step.d]} />
+        </mesh>
+      ))}
+
       {/* Main House Core Body (recessed behind ground veranda, full depth on upper floor) */}
       <mesh
         position={[0, 1.85, -recessDepth / 2]}
