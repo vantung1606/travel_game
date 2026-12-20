@@ -344,12 +344,12 @@ function MovingCycloWithDriver({
           <mesh position={[0, 0.92, 0.18]} rotation={[-0.18, 0, 0]} material={CYCLO_SEAT_MAT} castShadow>
             <boxGeometry args={[0.78, 0.56, 0.12]} />
           </mesh>
-          <mesh position={[0, 1.46, 0.38]} rotation={[0.18, 0, 0]} material={CANOPY_CLOTH_MAT} castShadow>
+          <mesh position={[0, 1.68, 0.38]} rotation={[0.14, 0, 0]} material={CANOPY_CLOTH_MAT} castShadow>
             <boxGeometry args={[0.84, 0.08, 0.68]} />
           </mesh>
           {[-0.38, 0.38].map((px, idx) => (
-            <mesh key={`hood-pole-${idx}`} position={[px, 1.18, 0.14]} material={CYCLO_FRAME_MAT}>
-              <cylinderGeometry args={[0.015, 0.015, 0.65, 6]} />
+            <mesh key={`hood-pole-${idx}`} position={[px, 1.3, 0.14]} material={CYCLO_FRAME_MAT}>
+              <cylinderGeometry args={[0.015, 0.015, 0.85, 6]} />
             </mesh>
           ))}
           <mesh position={[0, 0.85, -0.62]} material={CYCLO_FRAME_MAT}>
@@ -360,7 +360,7 @@ function MovingCycloWithDriver({
           </mesh>
 
           {/* Bác tài xích lô đang đạp xe mượt mà */}
-          <group position={[0, 0.26, -0.62]}>
+          <group position={[0, 0.38, -0.64]}>
             <HoiAnCharacterRig
               variant="cyclo-driver"
               animState="pedal"
@@ -372,10 +372,10 @@ function MovingCycloWithDriver({
           </group>
 
           {/* Du khách ngồi ngắm phố trên khoang trước */}
-          <group position={[0, -0.14, 0.48]}>
+          <group position={[0, 0.24, 0.44]}>
             <HoiAnCharacterRig
               variant={passengerVariant}
-              animState="idle"
+              animState="sit"
               hasHat={false}
               targetHeight={1.62}
               castShadow={false}

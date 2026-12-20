@@ -171,10 +171,10 @@ function MovingRiverBoat({
       </group>
 
       {/* Du khách ngồi thuyền ngắm đèn hoa đăng */}
-      <group position={[0, -0.1, 0.15]}>
+      <group position={[0, 0.12, 0.12]}>
         <HoiAnCharacterRig
           variant="tourist-woman-hat"
-          animState="idle"
+          animState="sit"
           hasHat={false}
           targetHeight={1.62}
           castShadow={false}
