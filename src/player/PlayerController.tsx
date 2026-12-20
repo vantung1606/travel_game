@@ -4,7 +4,7 @@ import { useKeyboardControls } from '@react-three/drei';
 import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { CameraMode, PlayerTelemetry } from '../types/game';
-import { usePlayTogetherStore, VEHICLE_CATALOG } from '../systems/playTogetherStore';
+import { usePlayTogetherSelector, VEHICLE_CATALOG } from '../systems/playTogetherStore';
 import { soundSystem } from '../systems/soundSystem';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -37,7 +37,8 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   onTelemetry,
 }) => {
   const bodyRef = useRef<RapierRigidBody>(null);
-  const { vehicle, foodBuffUntil } = usePlayTogetherStore();
+  const vehicle = usePlayTogetherSelector((s) => s.vehicle);
+  const foodBuffUntil = usePlayTogetherSelector((s) => s.foodBuffUntil);
   const { camera, gl } = useThree();
   const { rapier, world } = useRapier();
   const [, getKeys] = useKeyboardControls<ControlName>();

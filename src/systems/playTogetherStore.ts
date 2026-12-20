@@ -268,6 +268,8 @@ const DEFAULT_CHESTS: WorldChestSpot[] = [
   { id: 'chest-3', x: -11.5, y: 0.02, z: -20.0, opened: false },
   { id: 'chest-4', x: 8.5, y: 0.02, z: -48.0, opened: false },
   { id: 'chest-5', x: -12.0, y: 0.02, z: -56.0, opened: false },
+  { id: 'chest-6', x: 26.5, y: 0.1, z: -57.5, opened: false },
+  { id: 'chest-7', x: 14.0, y: 0.27, z: -78.2, opened: false },
 ];
 
 const DEFAULT_GOLDEN_LANTERNS: GoldenLanternSpot[] = [
@@ -283,6 +285,8 @@ const DEFAULT_DIG_SPOTS: DigSpot[] = [
   { id: 'dig-2', x: -5.5, z: -59.0, active: true },
   { id: 'dig-3', x: 6.2, z: -58.8, active: true },
   { id: 'dig-4', x: 11.4, z: -58.2, active: true },
+  { id: 'dig-5', x: -22.5, z: -61.5, active: true },
+  { id: 'dig-6', x: 22.5, z: -61.5, active: true },
 ];
 
 const DEFAULT_BUGS: WorldBugSpot[] = [
@@ -1068,5 +1072,15 @@ export function usePlayTogetherStore(): PlayTogetherState {
       return () => listeners.delete(cb);
     },
     () => state,
+  );
+}
+
+export function usePlayTogetherSelector<T>(selector: (s: PlayTogetherState) => T): T {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => selector(state),
   );
 }

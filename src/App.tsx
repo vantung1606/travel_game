@@ -223,7 +223,7 @@ export function App() {
             <Canvas
               key={sceneKey}
               shadows={graphicsQuality !== 'low'}
-              dpr={graphicsQuality === 'high' ? [1, 1.5] : graphicsQuality === 'medium' ? [1, 1.25] : [1, 1]}
+              dpr={graphicsQuality === 'high' ? [1, 1.25] : [1, 1]}
               camera={{
                 fov: 62,
                 near: 0.1,

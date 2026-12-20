@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { playTogetherActions, usePlayTogetherStore } from '../../systems/playTogetherStore';
+import { playTogetherActions, usePlayTogetherSelector } from '../../systems/playTogetherStore';
 
 const CHEST_WOOD_MAT = new THREE.MeshStandardMaterial({ color: '#78350F', roughness: 0.75 });
 const CHEST_GOLD_MAT = new THREE.MeshStandardMaterial({
@@ -44,7 +44,11 @@ const SAND_MOUND_MAT = new THREE.MeshStandardMaterial({ color: '#D6B88D', roughn
  * Các vật thể 3D tương tác Play Together: Rương kho báu, Đèn lồng vàng, Đèn hoa đăng trôi sông, và Sân Nhà Riêng.
  */
 export const InteractiveWorldProps: React.FC = React.memo(() => {
-    const { worldChests, goldenLanterns, releasedHoaDangs, placedFurniture, digSpots } = usePlayTogetherStore();
+    const worldChests = usePlayTogetherSelector((s) => s.worldChests);
+    const goldenLanterns = usePlayTogetherSelector((s) => s.goldenLanterns);
+    const releasedHoaDangs = usePlayTogetherSelector((s) => s.releasedHoaDangs);
+    const placedFurniture = usePlayTogetherSelector((s) => s.placedFurniture);
+    const digSpots = usePlayTogetherSelector((s) => s.digSpots);
     const chestLidRefs = useRef<Record<string, THREE.Group | null>>({});
     const lanternRefs = useRef<Record<string, THREE.Group | null>>({});
     const hoaDangRefs = useRef<Record<string, THREE.Group | null>>({});
@@ -95,8 +99,8 @@ export const InteractiveWorldProps: React.FC = React.memo(() => {
         tankFishRef.current.rotation.y = Math.cos(t * 1.8) > 0 ? 0 : Math.PI;
       }
 
-      // Proximity checks every 8 frames
-      if (frameCount.current % 8 === 0) {
+      // Proximity checks every 12 frames
+      if (frameCount.current % 12 === 0) {
         let foundChest: string | null = null;
         for (const c of worldChests) {
           if (c.opened) continue;

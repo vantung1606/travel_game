@@ -5,7 +5,7 @@ import {
   BUG_CATALOG,
   PET_CATALOG,
   playTogetherActions,
-  usePlayTogetherStore,
+  usePlayTogetherSelector,
 } from '../../systems/playTogetherStore';
 
 const BOBBER_RED = new THREE.MeshStandardMaterial({ color: '#EF4444', roughness: 0.4 });
@@ -14,7 +14,11 @@ const BITE_RING_MAT = new THREE.MeshBasicMaterial({ color: '#FACC15', transparen
 const EYE_MAT = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.2 });
 
 export const FishingAndPetSystem: React.FC = React.memo(() => {
-  const { equippedPet, fishingPhase, worldBugs, petAffection, petHeartTrigger } = usePlayTogetherStore();
+  const equippedPet = usePlayTogetherSelector((s) => s.equippedPet);
+  const fishingPhase = usePlayTogetherSelector((s) => s.fishingPhase);
+  const worldBugs = usePlayTogetherSelector((s) => s.worldBugs);
+  const petAffection = usePlayTogetherSelector((s) => s.petAffection);
+  const petHeartTrigger = usePlayTogetherSelector((s) => s.petHeartTrigger);
   const petGroupRef = useRef<THREE.Group>(null);
   const petHeartRef = useRef<THREE.Group>(null);
   const petPosRef = useRef(new THREE.Vector3(1.2, 0.02, 33.2));

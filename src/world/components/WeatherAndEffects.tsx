@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { usePlayTogetherStore } from '../../systems/playTogetherStore';
+import { usePlayTogetherSelector } from '../../systems/playTogetherStore';
 
 const RAIN_COUNT = 240;
 const PETAL_COUNT = 42;
@@ -23,7 +23,8 @@ const FW_MAT = new THREE.MeshBasicMaterial({ color: '#FACC15' });
  * Hiệu ứng thời tiết & hạt 3D: Mưa rào nhiệt đới, cánh hoa giấy rơi, và pháo hoa chúc mừng.
  */
 export const WeatherAndEffects: React.FC = React.memo(() => {
-    const { rainEnabled, fireworksTrigger } = usePlayTogetherStore();
+    const rainEnabled = usePlayTogetherSelector((s) => s.rainEnabled);
+    const fireworksTrigger = usePlayTogetherSelector((s) => s.fireworksTrigger);
     const rainRef = useRef<THREE.InstancedMesh>(null);
     const petalRef = useRef<THREE.InstancedMesh>(null);
     const fwRef = useRef<THREE.InstancedMesh>(null);
