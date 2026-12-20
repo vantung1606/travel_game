@@ -19,6 +19,7 @@ import { StreetEnvironment } from './StreetEnvironment';
 import { InteractiveWorldProps } from './InteractiveWorldProps';
 import { WeatherAndEffects } from './WeatherAndEffects';
 import { ExpandedRiverPark } from './ExpandedRiverPark';
+import { HoiAnAuthenticDecor } from './HoiAnAuthenticDecor';
 
 interface WorldSceneProps {
   zone: MapZoneConfig;
@@ -92,6 +93,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       <InteractiveWorldProps />
       <WeatherAndEffects />
       <ExpandedRiverPark />
+      <HoiAnAuthenticDecor />
 
       {/* NPCs & Tourism Interaction Beacons */}
       <HoiAnNpcs activeChatNpcId={activeChatNpcId} npcPosRegistry={npcPosRegistry} />
