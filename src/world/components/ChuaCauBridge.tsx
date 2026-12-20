@@ -8,6 +8,7 @@ import {
   getStonePlinthMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
+import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 interface ChuaCauBridgeProps {
   position?: [number, number, number];
@@ -31,6 +32,7 @@ const LANTERN_SILK_MAT = new THREE.MeshStandardMaterial({
   emissiveIntensity: 0.85,
   roughness: 0.5,
 });
+registerDynamicEmissive(LANTERN_SILK_MAT, 0.2, 1.32);
 
 const PILLAR_ZS = [-4.6, -2.3, 0, 2.3, 4.6];
 const BALUSTER_ZS = [-4.2, -3.5, -2.8, -1.7, -1.0, -0.3, 0.3, 1.0, 1.7, 2.8, 3.5, 4.2];

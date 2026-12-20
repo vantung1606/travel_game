@@ -2,7 +2,21 @@ export type GameScreenState = 'menu' | 'playing';
 
 export type CameraMode = 'first-person' | 'third-person';
 
-export type TimeOfDay = 'morning' | 'golden-hour';
+export type TimeOfDay = 'dawn' | 'day' | 'sunset' | 'night';
+
+export const TIME_PHASE_HOURS: Record<TimeOfDay, number> = {
+  dawn: 6.25, // 06:15 Bình minh
+  day: 10.5, // 10:30 Ban ngày
+  sunset: 17.6, // 17:36 Hoàng hôn
+  night: 20.5, // 20:30 Ban đêm
+};
+
+export const TIME_PHASE_LABELS: Record<TimeOfDay, string> = {
+  dawn: 'Bình minh',
+  day: 'Ban ngày',
+  sunset: 'Hoàng hôn',
+  night: 'Ban đêm',
+};
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 

@@ -8,6 +8,7 @@ import {
   getSidewalkMaterial,
   getStonePlinthMaterial,
 } from '../materials/hoiAnPbrMaterials';
+import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 const WATER_MAT = new THREE.MeshStandardMaterial({
   color: '#2A585D',
@@ -22,6 +23,7 @@ const BOAT_LANTERN_MAT = new THREE.MeshStandardMaterial({
   emissiveIntensity: 1.0,
   roughness: 0.45,
 });
+registerDynamicEmissive(BOAT_LANTERN_MAT, 0.22, 1.38);
 
 const SIGN_FACE_MAT = new THREE.MeshStandardMaterial({
   color: '#2B1910',

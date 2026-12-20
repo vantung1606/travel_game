@@ -9,6 +9,7 @@ import {
   getStonePlinthMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
+import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 interface HoiAnHouseProps {
   spec: BuildingSpec;
@@ -35,6 +36,7 @@ const INTERIOR_GLOW_MAT = new THREE.MeshStandardMaterial({
   emissiveIntensity: 0.32,
   roughness: 0.85,
 });
+registerDynamicEmissive(INTERIOR_GLOW_MAT, 0.08, 0.82);
 
 const CORD_MAT = new THREE.MeshStandardMaterial({ color: '#1F1A17', roughness: 0.9 });
 const COLLAR_MAT = new THREE.MeshStandardMaterial({ color: '#2D1B12', roughness: 0.7 });
@@ -66,6 +68,7 @@ function getPorchLanternMat(color: string): THREE.MeshStandardMaterial {
     roughness: 0.5,
     envMapIntensity: 0.2,
   });
+  registerDynamicEmissive(mat, 0.2, 1.28);
   porchLanternMatCache.set(color, mat);
   return mat;
 }

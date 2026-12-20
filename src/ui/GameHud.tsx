@@ -1,5 +1,18 @@
-import React from 'react';
-import { Activity, Camera, Compass, LogOut, SlidersHorizontal, Sun, Sunset } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  Camera,
+  Clock,
+  Compass,
+  LogOut,
+  Moon,
+  Pause,
+  Play,
+  SlidersHorizontal,
+  Sun,
+  Sunrise,
+  Sunset,
+} from 'lucide-react';
 import type {
   CameraMode,
   GraphicsQuality,
@@ -7,17 +20,21 @@ import type {
   PlayerTelemetry,
   TimeOfDay,
 } from '../types/game';
+import { TIME_PHASE_HOURS, TIME_PHASE_LABELS } from '../types/game';
+import { formatGameClock, subscribeGameClock } from '../world/systems/dayNightCycle';
 
 interface GameHudProps {
   zoneName: string;
   cameraMode: CameraMode;
   timeOfDay: TimeOfDay;
+  autoCycle: boolean;
   graphicsQuality: GraphicsQuality;
   showPerfHud: boolean;
   perfStats: PerformanceStats | null;
   telemetry: PlayerTelemetry | null;
   onToggleCamera: () => void;
   onToggleTimeOfDay: () => void;
+  onToggleAutoCycle: () => void;
   onCycleQuality: () => void;
   onTogglePerfHud: () => void;
   onExitToMenu: () => void;
@@ -29,21 +46,44 @@ const QUALITY_LABEL: Record<GraphicsQuality, string> = {
   low: 'Nhẹ (Low)',
 };
 
+function renderPhaseIcon(phase: TimeOfDay) {
+  if (phase === 'dawn') return <Sunrise size={15} />;
+  if (phase === 'day') return <Sun size={15} />;
+  if (phase === 'sunset') return <Sunset size={15} />;
+  return <Moon size={15} />;
+}
+
 export const GameHud: React.FC<GameHudProps> = ({
   zoneName,
   cameraMode,
   timeOfDay,
+  autoCycle,
   graphicsQuality,
   showPerfHud,
   perfStats,
   telemetry,
   onToggleCamera,
   onToggleTimeOfDay,
+  onToggleAutoCycle,
   onCycleQuality,
   onTogglePerfHud,
   onExitToMenu,
 }) => {
   const isFirstPerson = cameraMode === 'first-person';
+  const [clockText, setClockText] = useState(() => formatGameClock(TIME_PHASE_HOURS[timeOfDay]));
+  const [livePhase, setLivePhase] = useState<TimeOfDay>(timeOfDay);
+
+  useEffect(() => {
+    setLivePhase(timeOfDay);
+    setClockText(formatGameClock(TIME_PHASE_HOURS[timeOfDay]));
+  }, [timeOfDay]);
+
+  useEffect(() => {
+    return subscribeGameClock((text, phase) => {
+      setClockText(text);
+      setLivePhase(phase);
+    });
+  }, []);
 
   return (
     <div className="hud-layer" aria-live="polite">
@@ -76,10 +116,23 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             className="hud-btn"
             onClick={onToggleTimeOfDay}
-            title="Đổi thời điểm ánh sáng"
+            title="Chuyển nhanh mốc thời gian (Bình minh / Ban ngày / Hoàng hôn / Ban đêm)"
           >
-            {timeOfDay === 'morning' ? <Sun size={15} /> : <Sunset size={15} />}
-            <span>{timeOfDay === 'morning' ? 'Ban ngày' : 'Hoàng hôn'}</span>
+            {renderPhaseIcon(livePhase)}
+            <Clock size={13} style={{ opacity: 0.75 }} />
+            <span>
+              {clockText} • {TIME_PHASE_LABELS[livePhase]}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onToggleAutoCycle}
+            title={autoCycle ? 'Tạm dừng trôi thời gian' : 'Bật tự động trôi thời gian'}
+          >
+            {autoCycle ? <Pause size={14} /> : <Play size={14} />}
+            <span>{autoCycle ? 'Tự động' : 'Đang dừng'}</span>
           </button>
 
           <button

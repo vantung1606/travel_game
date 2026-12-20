@@ -1,69 +1,138 @@
-import React from 'react';
-import { ContactShadows, Environment, Sky } from '@react-three/drei';
-import type { GraphicsQuality, TimeOfDay } from '../../types/game';
+import React, { useMemo, useRef } from 'react';
+import { ContactShadows, Environment } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { GraphicsQuality } from '../../types/game';
+import {
+  createDayNightState,
+  evaluateDayNightState,
+  formatGameClock,
+  publishGameClock,
+} from '../systems/dayNightCycle';
 
 interface NaturalLightingProps {
-  timeOfDay: TimeOfDay;
+  timeHoursRef: React.MutableRefObject<number>;
+  autoCycle: boolean;
   graphicsQuality?: GraphicsQuality;
 }
 
-export const NaturalLighting: React.FC<NaturalLightingProps> = ({
-  timeOfDay,
+const STREET_POINT_LIGHT_POSITIONS: Array<[number, number, number]> = [
+  [0, 4.1, 16],
+  [0, 4.1, -12],
+  [0, 3.2, -49.5], // Chùa Cầu warm glow at night
+];
+
+export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
+  timeHoursRef,
+  autoCycle,
   graphicsQuality = 'high',
 }) => {
-  const isGolden = timeOfDay === 'golden-hour';
+  const stateRef = useRef(createDayNightState(timeHoursRef.current));
+  const bgRef = useRef<THREE.Color>(null);
+  const fogRef = useRef<THREE.Fog>(null);
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
+  const ambientRef = useRef<THREE.AmbientLight>(null);
+  const dirLightRef = useRef<THREE.DirectionalLight>(null);
+  const pointLightRefs = useRef<Array<THREE.PointLight | null>>([]);
+  const lastClockRef = useRef('');
+  const clockAccumRef = useRef(0);
 
-  const sunPosition: [number, number, number] = isGolden ? [32, 16, -24] : [26, 38, 18];
-  const sunColor = isGolden ? '#FFC88A' : '#FFF6E5';
-  const sunIntensity = isGolden ? 2.8 : 3.1;
-  const ambientIntensity = isGolden ? 0.35 : 0.48;
-  const fogColor = isGolden ? '#E5C6A4' : '#DCE7EE';
+  const initial = useMemo(() => createDayNightState(timeHoursRef.current), [timeHoursRef]);
+
+  useFrame((_, delta) => {
+    if (autoCycle) {
+      // ~0.18 game-hours/sec (~133s for full 24h cycle)
+      timeHoursRef.current = (timeHoursRef.current + delta * 0.18) % 24;
+    }
+
+    const s = stateRef.current;
+    evaluateDayNightState(timeHoursRef.current, s);
+
+    if (bgRef.current) bgRef.current.copy(s.skyColor);
+    if (fogRef.current) fogRef.current.color.copy(s.skyColor);
+
+    if (hemiRef.current) {
+      hemiRef.current.color.copy(s.hemiSkyColor);
+      hemiRef.current.groundColor.copy(s.hemiGroundColor);
+      hemiRef.current.intensity = s.hemiIntensity;
+    }
+
+    if (ambientRef.current) {
+      ambientRef.current.intensity = s.ambientIntensity;
+    }
+
+    if (dirLightRef.current) {
+      dirLightRef.current.position.copy(s.sunPosition);
+      dirLightRef.current.color.copy(s.sunColor);
+      dirLightRef.current.intensity = s.sunIntensity;
+    }
+
+    for (const pl of pointLightRefs.current) {
+      if (pl) {
+        pl.intensity = s.pointLightIntensity;
+      }
+    }
+
+    // Publish clock updates directly to HUD subscribers without re-rendering App/Canvas
+    clockAccumRef.current += delta;
+    if (clockAccumRef.current >= 0.45) {
+      clockAccumRef.current = 0;
+      const text = formatGameClock(s.hours);
+      if (text !== lastClockRef.current) {
+        lastClockRef.current = text;
+        publishGameClock(text, s.phase);
+      }
+    }
+  });
 
   return (
     <>
-      <color attach="background" args={[fogColor]} />
-      <fog attach="fog" args={[fogColor, 34, 115]} />
+      <color ref={bgRef} attach="background" args={[initial.skyColor.getStyle()]} />
+      <fog ref={fogRef} attach="fog" args={[initial.skyColor.getStyle(), 32, 118]} />
 
-      <Sky
-        distance={450000}
-        sunPosition={sunPosition}
-        inclination={isGolden ? 0.48 : 0.6}
-        azimuth={0.25}
-        turbidity={isGolden ? 8.5 : 4.2}
-        rayleigh={isGolden ? 2.4 : 1.1}
-        mieCoefficient={0.005}
-        mieDirectionalG={0.82}
-      />
-
-      {/* Soft sky/ground bounce illumination */}
       <hemisphereLight
-        args={[isGolden ? '#FFE2B8' : '#EBF5FF', '#6F5842', isGolden ? 0.75 : 0.9]}
+        ref={hemiRef}
+        args={[initial.hemiSkyColor, initial.hemiGroundColor, initial.hemiIntensity]}
       />
-      <ambientLight intensity={ambientIntensity} color="#FFF8EE" />
+      <ambientLight ref={ambientRef} intensity={initial.ambientIntensity} color="#FFF6E8" />
 
-      {/* Main Sunlight with soft shadows */}
       <directionalLight
-        position={sunPosition}
-        intensity={sunIntensity}
-        color={sunColor}
+        ref={dirLightRef}
+        position={[initial.sunPosition.x, initial.sunPosition.y, initial.sunPosition.z]}
+        intensity={initial.sunIntensity}
+        color={initial.sunColor}
         castShadow={graphicsQuality !== 'low'}
         shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
         shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
         shadow-camera-near={1}
-        shadow-camera-far={130}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
+        shadow-camera-far={135}
+        shadow-camera-left={-48}
+        shadow-camera-right={48}
+        shadow-camera-top={48}
+        shadow-camera-bottom={-48}
         shadow-bias={-0.0004}
         shadow-normalBias={0.025}
       />
 
-      {/* Grounded contact shadows for realistic depth */}
+      {/* Fixed 3 warm street pointLights whose intensity scales smoothly at night (no shader recompile) */}
+      {STREET_POINT_LIGHT_POSITIONS.map((pos, idx) => (
+        <pointLight
+          key={`street-pl-${idx}`}
+          ref={(el) => {
+            pointLightRefs.current[idx] = el;
+          }}
+          position={pos}
+          color="#FFA852"
+          intensity={initial.pointLightIntensity}
+          distance={22}
+          decay={1.8}
+        />
+      ))}
+
       {graphicsQuality === 'high' && (
         <ContactShadows
           position={[0, 0.015, 0]}
-          opacity={0.42}
+          opacity={0.4}
           scale={75}
           blur={1.8}
           far={8}
@@ -72,13 +141,7 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = ({
         />
       )}
 
-      {/* Subtle PBR environment reflections (cached single-frame PMREM) */}
-      <Environment
-        preset={isGolden ? 'sunset' : 'park'}
-        environmentIntensity={isGolden ? 0.36 : 0.38}
-        frames={1}
-        resolution={128}
-      />
+      <Environment preset="sunset" environmentIntensity={0.34} frames={1} resolution={128} />
     </>
   );
-};
+});

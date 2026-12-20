@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Eye, Keyboard, Mouse, Play, Sun, Sunset } from 'lucide-react';
+import { Compass, Eye, Keyboard, Moon, Mouse, Play, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { TimeOfDay } from '../types/game';
 
 interface MainMenuProps {
@@ -33,22 +33,38 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         {/* Time of Day Selector */}
         <div className="menu-section">
           <span className="menu-section-label">Ánh sáng không gian</span>
-          <div className="time-toggle-row">
+          <div className="time-toggle-row" style={{ flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => onChangeTimeOfDay('morning')}
-              className={`time-btn ${timeOfDay === 'morning' ? 'active' : ''}`}
+              onClick={() => onChangeTimeOfDay('dawn')}
+              className={`time-btn ${timeOfDay === 'dawn' ? 'active' : ''}`}
             >
-              <Sun size={16} />
-              <span>Nắng sớm trong trẻo</span>
+              <Sunrise size={16} />
+              <span>Bình minh</span>
             </button>
             <button
               type="button"
-              onClick={() => onChangeTimeOfDay('golden-hour')}
-              className={`time-btn ${timeOfDay === 'golden-hour' ? 'active' : ''}`}
+              onClick={() => onChangeTimeOfDay('day')}
+              className={`time-btn ${timeOfDay === 'day' ? 'active' : ''}`}
+            >
+              <Sun size={16} />
+              <span>Ban ngày</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTimeOfDay('sunset')}
+              className={`time-btn ${timeOfDay === 'sunset' ? 'active' : ''}`}
             >
               <Sunset size={16} />
-              <span>Hoàng hôn phố cổ</span>
+              <span>Hoàng hôn</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTimeOfDay('night')}
+              className={`time-btn ${timeOfDay === 'night' ? 'active' : ''}`}
+            >
+              <Moon size={16} />
+              <span>Ban đêm</span>
             </button>
           </div>
         </div>
@@ -84,7 +100,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </button>
 
         <p className="menu-footnote">
-          Bản dựng nền tảng 3D (Prototype): kiến trúc dùng hình khối & vật liệu PBR thủ công, sẵn sàng tích hợp mô hình GLB/GLTF thực tế.
+          Hybrid / Semi-Realistic 3D • Chu kỳ Ngày &amp; Đêm động • Phố cổ, Chùa Cầu &amp; Bến thuyền Sông Hoài
         </p>
       </div>
     </div>

@@ -1,12 +1,12 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { LanternSpec, TimeOfDay } from '../../types/game';
+import type { LanternSpec } from '../../types/game';
 import { getDarkWoodMaterial } from '../materials/hoiAnPbrMaterials';
+import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 interface HoiAnLanternProps {
   spec: LanternSpec;
-  timeOfDay: TimeOfDay;
 }
 
 let sharedLanternGeo: THREE.LatheGeometry | null = null;
@@ -34,19 +34,19 @@ function getLanternBodyGeometry(): THREE.LatheGeometry {
   return sharedLanternGeo;
 }
 
-function getSilkMaterial(color: string, isGolden: boolean): THREE.MeshStandardMaterial {
-  const key = `${color}:${isGolden ? 'g' : 'm'}`;
-  const cached = silkMaterialCache.get(key);
+function getSilkMaterial(color: string): THREE.MeshStandardMaterial {
+  const cached = silkMaterialCache.get(color);
   if (cached) return cached;
   const mat = new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: isGolden ? 0.95 : 0.48,
+    emissiveIntensity: 0.5,
     roughness: 0.65,
     metalness: 0.02,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.22,
   });
-  silkMaterialCache.set(key, mat);
+  registerDynamicEmissive(mat, 0.22, 1.35);
+  silkMaterialCache.set(color, mat);
   return mat;
 }
 
@@ -72,17 +72,14 @@ function getBrassMaterial(): THREE.MeshStandardMaterial {
   return sharedBrassMat;
 }
 
-export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec, timeOfDay }) => {
+export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) => {
   const { position, color = '#D84B2A', scale = 1 } = spec;
-  const isGolden = timeOfDay === 'golden-hour';
-  // Limit dynamic pointLights to central lanterns (3 lights total) to keep shader cost low
-  const hasLight = isGolden && Math.abs(position[0]) < 0.2 && Math.abs(Math.round(position[2])) % 24 < 6;
   const phase = position[0] * 0.7 + position[2] * 0.35;
 
   const groupRef = useRef<THREE.Group>(null);
   const bodyGeo = getLanternBodyGeometry();
   const woodMat = getDarkWoodMaterial('dark');
-  const silkMat = getSilkMaterial(color, isGolden);
+  const silkMat = getSilkMaterial(color);
   const tasselMat = getTasselMaterial();
   const brassMat = getBrassMaterial();
 
@@ -116,16 +113,6 @@ export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec, tim
         <mesh position={[0, -0.37, 0]} material={tasselMat}>
           <cylinderGeometry args={[0.01, 0.026, 0.22, 8]} />
         </mesh>
-
-        {hasLight && (
-          <pointLight
-            position={[0, -0.1, 0]}
-            color="#FFAE5C"
-            intensity={2.2}
-            distance={11}
-            decay={2}
-          />
-        )}
       </group>
     </group>
   );

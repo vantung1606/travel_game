@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, KeyboardControls } from '@react-three/drei';
@@ -16,6 +16,7 @@ import type {
   PlayerTelemetry,
   TimeOfDay,
 } from './types/game';
+import { TIME_PHASE_HOURS } from './types/game';
 import { GameHud } from './ui/GameHud';
 import { LoadingOverlay, SceneErrorFallback } from './ui/LoadingOverlay';
 import { MainMenu } from './ui/MainMenu';
@@ -60,7 +61,9 @@ class CanvasErrorBoundary extends Component<
 export function App() {
   const [screenState, setScreenState] = useState<GameScreenState>('menu');
   const [cameraMode, setCameraMode] = useState<CameraMode>('third-person');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('golden-hour');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('sunset');
+  const [autoCycle, setAutoCycle] = useState(true);
+  const timeHoursRef = useRef<number>(TIME_PHASE_HOURS.sunset);
   const [telemetry, setTelemetry] = useState<PlayerTelemetry | null>(null);
   const [sceneKey, setSceneKey] = useState(0);
   const [assetError, setAssetError] = useState<string | null>(null);
@@ -111,8 +114,22 @@ export function App() {
     setCameraMode((prev) => (prev === 'first-person' ? 'third-person' : 'first-person'));
   }, []);
 
+  const handleSelectTime = useCallback((next: TimeOfDay) => {
+    setTimeOfDay(next);
+    timeHoursRef.current = TIME_PHASE_HOURS[next];
+  }, []);
+
   const handleToggleTime = useCallback(() => {
-    setTimeOfDay((prev) => (prev === 'morning' ? 'golden-hour' : 'morning'));
+    setTimeOfDay((prev) => {
+      const order: TimeOfDay[] = ['dawn', 'day', 'sunset', 'night'];
+      const next = order[(order.indexOf(prev) + 1) % order.length];
+      timeHoursRef.current = TIME_PHASE_HOURS[next];
+      return next;
+    });
+  }, []);
+
+  const handleToggleAutoCycle = useCallback(() => {
+    setAutoCycle((prev) => !prev);
   }, []);
 
   const handleExitToMenu = useCallback(() => {
@@ -152,7 +169,8 @@ export function App() {
               <Physics gravity={[0, -18, 0]}>
                 <WorldScene
                   zone={activeZone}
-                  timeOfDay={timeOfDay}
+                  timeHoursRef={timeHoursRef}
+                  autoCycle={autoCycle}
                   graphicsQuality={graphicsQuality}
                   onAssetError={handleAssetError}
                 />
@@ -185,7 +203,7 @@ export function App() {
           zoneName={activeZone.name}
           zoneSubtitle={activeZone.subtitle}
           timeOfDay={timeOfDay}
-          onChangeTimeOfDay={setTimeOfDay}
+          onChangeTimeOfDay={handleSelectTime}
           onStart={() => setScreenState('playing')}
         />
       ) : (
@@ -193,12 +211,14 @@ export function App() {
           zoneName={activeZone.name}
           cameraMode={cameraMode}
           timeOfDay={timeOfDay}
+          autoCycle={autoCycle}
           graphicsQuality={graphicsQuality}
           showPerfHud={showPerfHud}
           perfStats={perfStats}
           telemetry={telemetry}
           onToggleCamera={handleToggleCamera}
           onToggleTimeOfDay={handleToggleTime}
+          onToggleAutoCycle={handleToggleAutoCycle}
           onCycleQuality={handleCycleQuality}
           onTogglePerfHud={handleTogglePerfHud}
           onExitToMenu={handleExitToMenu}

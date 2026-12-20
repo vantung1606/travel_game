@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import type { GraphicsQuality, MapZoneConfig, TimeOfDay } from '../../types/game';
+import type { GraphicsQuality, MapZoneConfig } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import { ChuaCauBridge } from './ChuaCauBridge';
 import { HoaiRiverZone } from './HoaiRiverZone';
@@ -11,20 +11,26 @@ import { StreetEnvironment } from './StreetEnvironment';
 
 interface WorldSceneProps {
   zone: MapZoneConfig;
-  timeOfDay: TimeOfDay;
+  timeHoursRef: React.MutableRefObject<number>;
+  autoCycle: boolean;
   graphicsQuality?: GraphicsQuality;
   onAssetError?: (error: Error) => void;
 }
 
 export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
   zone,
-  timeOfDay,
+  timeHoursRef,
+  autoCycle,
   graphicsQuality = 'high',
   onAssetError,
 }) => {
   return (
     <>
-      <NaturalLighting timeOfDay={timeOfDay} graphicsQuality={graphicsQuality} />
+      <NaturalLighting
+        timeHoursRef={timeHoursRef}
+        autoCycle={autoCycle}
+        graphicsQuality={graphicsQuality}
+      />
 
       <StreetEnvironment
         streetLength={zone.streetLength}
@@ -44,7 +50,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       ))}
 
       {zone.lanterns.map((lantern) => (
-        <HoiAnLantern key={lantern.id} spec={lantern} timeOfDay={timeOfDay} />
+        <HoiAnLantern key={lantern.id} spec={lantern} />
       ))}
 
       {/* Extensible slot for external GLB/GLTF models with safe Suspense + ErrorBoundary */}
