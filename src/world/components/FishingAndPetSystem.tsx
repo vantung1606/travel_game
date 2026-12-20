@@ -1,7 +1,12 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PET_CATALOG, playTogetherActions, usePlayTogetherStore } from '../../systems/playTogetherStore';
+import {
+  BUG_CATALOG,
+  PET_CATALOG,
+  playTogetherActions,
+  usePlayTogetherStore,
+} from '../../systems/playTogetherStore';
 
 const BOBBER_RED = new THREE.MeshStandardMaterial({ color: '#EF4444', roughness: 0.4 });
 const BOBBER_WHITE = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.4 });
@@ -9,11 +14,13 @@ const BITE_RING_MAT = new THREE.MeshBasicMaterial({ color: '#FACC15', transparen
 const EYE_MAT = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.2 });
 
 export const FishingAndPetSystem: React.FC = React.memo(() => {
-  const { equippedPet, fishingPhase } = usePlayTogetherStore();
+  const { equippedPet, fishingPhase, worldBugs } = usePlayTogetherStore();
   const petGroupRef = useRef<THREE.Group>(null);
   const petPosRef = useRef(new THREE.Vector3(1.2, 0.02, 33.2));
   const bobberRef = useRef<THREE.Group>(null);
+  const bugRefs = useRef<Record<string, THREE.Group | null>>({});
   const lastNearRef = useRef(false);
+  const lastBugUidRef = useRef<string | null>(null);
 
   const petSpec = useMemo(
     () => PET_CATALOG.find((p) => p.id === equippedPet) ?? null,
@@ -44,8 +51,7 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
         const moveStep = Math.min(dist, 4.8 * d);
         cur.x += (dx / dist) * moveStep;
         cur.z += (dz / dist) * moveStep;
-        const yaw = Math.atan2(dx, dz);
-        petGroupRef.current.rotation.y = yaw;
+        petGroupRef.current.rotation.y = Math.atan2(dx, dz);
         petGroupRef.current.position.set(
           cur.x,
           0.02 + Math.abs(Math.sin(t * 11)) * 0.08,
@@ -66,6 +72,33 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
           : -0.52 + Math.sin(t * 3.2) * 0.025;
       bobberRef.current.position.set(bx, bobY, bz);
     }
+
+    // 4) Animate 3D fluttering butterflies & fireflies + proximity check
+    let nearestBug: string | null = null;
+    let bestDistSq = 2.8 * 2.8;
+    for (let i = 0; i < worldBugs.length; i++) {
+      const b = worldBugs[i];
+      if (!b.active) continue;
+      const grp = bugRefs.current[b.uid];
+      const bx = b.x + Math.sin(t * 1.4 + i) * 0.55;
+      const by = b.y + Math.sin(t * 2.8 + i * 1.7) * 0.25;
+      const bz = b.z + Math.cos(t * 1.2 + i) * 0.55;
+      if (grp) {
+        grp.position.set(bx, by, bz);
+        grp.rotation.y = t * 1.6 + i;
+      }
+      const dx = camera.position.x - bx;
+      const dz = camera.position.z - bz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        nearestBug = b.uid;
+      }
+    }
+    if (nearestBug !== lastBugUidRef.current) {
+      lastBugUidRef.current = nearestBug;
+      playTogetherActions.setNearbyBug(nearestBug);
+    }
   });
 
   return (
@@ -73,19 +106,16 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
       {/* 3D Pet Companion */}
       {petSpec && (
         <group ref={petGroupRef} position={[1.2, 0.02, 33.2]}>
-          {/* Body */}
           <mesh position={[0, 0.22, 0]} castShadow>
             <boxGeometry
               args={petSpec.id === 'turtle' ? [0.36, 0.16, 0.42] : [0.26, 0.22, 0.42]}
             />
             <meshStandardMaterial color={petSpec.bodyColor} roughness={0.75} />
           </mesh>
-          {/* Head */}
           <mesh position={[0, 0.34, 0.22]} castShadow>
             <boxGeometry args={[0.24, 0.22, 0.22]} />
             <meshStandardMaterial color={petSpec.bodyColor} roughness={0.75} />
           </mesh>
-          {/* Cute Ears (for dog & cat) */}
           {petSpec.id !== 'turtle' && (
             <>
               <mesh position={[-0.08, 0.48, 0.22]}>
@@ -98,20 +128,46 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
               </mesh>
             </>
           )}
-          {/* Eyes */}
           <mesh position={[-0.06, 0.36, 0.335]} material={EYE_MAT}>
             <sphereGeometry args={[0.022, 6, 6]} />
           </mesh>
           <mesh position={[0.06, 0.36, 0.335]} material={EYE_MAT}>
             <sphereGeometry args={[0.022, 6, 6]} />
           </mesh>
-          {/* Tail */}
           <mesh position={[0, 0.28, -0.24]} rotation={[0.6, 0, 0]}>
             <cylinderGeometry args={[0.025, 0.03, 0.16, 6]} />
             <meshStandardMaterial color={petSpec.accentColor} />
           </mesh>
         </group>
       )}
+
+      {/* 3D Flying Butterflies & Fireflies */}
+      {worldBugs.map((b) => {
+        if (!b.active) return null;
+        const sp = BUG_CATALOG.find((c) => c.id === b.speciesId) ?? BUG_CATALOG[0];
+        return (
+          <group
+            key={b.uid}
+            ref={(el) => {
+              bugRefs.current[b.uid] = el;
+            }}
+            position={[b.x, b.y, b.z]}
+          >
+            <mesh>
+              <sphereGeometry args={[0.045, 6, 6]} />
+              <meshStandardMaterial color={sp.color} emissive={sp.color} emissiveIntensity={0.8} />
+            </mesh>
+            <mesh position={[-0.07, 0.02, 0]} rotation={[0, 0, 0.35]}>
+              <planeGeometry args={[0.12, 0.08]} />
+              <meshStandardMaterial color={sp.color} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh position={[0.07, 0.02, 0]} rotation={[0, 0, -0.35]}>
+              <planeGeometry args={[0.12, 0.08]} />
+              <meshStandardMaterial color={sp.color} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* 3D Fishing Bobber */}
       {fishingPhase !== 'idle' && (
@@ -132,4 +188,3 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
     </group>
   );
 });
-

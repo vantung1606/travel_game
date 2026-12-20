@@ -4,6 +4,7 @@ import { useKeyboardControls } from '@react-three/drei';
 import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { CameraMode, PlayerTelemetry } from '../types/game';
+import { usePlayTogetherStore } from '../systems/playTogetherStore';
 import { PlayerAvatar } from './PlayerAvatar';
 
 export const Controls = {
@@ -35,6 +36,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   onTelemetry,
 }) => {
   const bodyRef = useRef<RapierRigidBody>(null);
+  const { skateboardActive } = usePlayTogetherStore();
   const { camera, gl } = useThree();
   const { rapier, world } = useRapier();
   const [, getKeys] = useKeyboardControls<ControlName>();
@@ -145,7 +147,8 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     if (left) moveDir.sub(rightVec);
 
     const moving = moveDir.lengthSq() > 0.001;
-    const targetSpeed = sprint ? SPRINT_SPEED : WALK_SPEED;
+    const baseSpeed = sprint ? SPRINT_SPEED : WALK_SPEED;
+    const targetSpeed = skateboardActive ? baseSpeed * 1.45 : baseSpeed;
 
     if (moving) {
       moveDir.normalize().multiplyScalar(targetSpeed);
