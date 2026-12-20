@@ -551,3 +551,157 @@ export function getStonePlinthMaterial(): THREE.MeshStandardMaterial {
   materialCache.set(key, mat);
   return mat;
 }
+
+/**
+ * Cửa bức bàn truyền thống Hội An: khung đố, song gỗ thoáng nửa trên, panô nổi nửa dưới.
+ */
+export function getTraditionalDoorMaterial(): THREE.MeshStandardMaterial {
+  const key = 'wood:traditional-door';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
+
+  // Base aged ironwood plank
+  ctx.fillStyle = '#4B2B1B';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#888888';
+  hCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#A8A8A8';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Wood grain streaks
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * size;
+    const w = 1 + Math.random() * 2.2;
+    const dark = Math.random() > 0.45;
+    ctx.fillStyle = dark ? 'rgba(26, 12, 6, 0.25)' : 'rgba(112, 72, 44, 0.16)';
+    ctx.fillRect(x, 0, w, size);
+    const hv = dark ? 112 : 148;
+    hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hCtx.fillRect(x, 0, w, size);
+  }
+
+  // Outer door frame rails & stiles (raised relief)
+  const frameColor = '#3C2114';
+  ctx.fillStyle = frameColor;
+  ctx.fillRect(0, 0, 44, size);
+  ctx.fillRect(size - 44, 0, 44, size);
+  ctx.fillRect(0, 0, size, 42);
+  ctx.fillRect(0, 232, size, 38); // Middle lock rail
+  ctx.fillRect(0, size - 48, size, 48);
+
+  hCtx.fillStyle = '#DCDCDC';
+  hCtx.fillRect(0, 0, 44, size);
+  hCtx.fillRect(size - 44, 0, 44, size);
+  hCtx.fillRect(0, 0, size, 42);
+  hCtx.fillRect(0, 232, size, 38);
+  hCtx.fillRect(0, size - 48, size, 48);
+
+  // Upper half: traditional vertical wooden lattice bars (song cửa thoáng)
+  ctx.fillStyle = '#1E110A';
+  ctx.fillRect(54, 52, size - 108, 170);
+  hCtx.fillStyle = '#282828';
+  hCtx.fillRect(54, 52, size - 108, 170);
+
+  for (let bx = 76; bx < size - 70; bx += 42) {
+    ctx.fillStyle = '#5B3623';
+    ctx.fillRect(bx, 48, 16, 178);
+    hCtx.fillStyle = '#C8C8C8';
+    hCtx.fillRect(bx, 48, 16, 178);
+  }
+  // Upper horizontal crossbars
+  for (const by of [98, 168]) {
+    ctx.fillStyle = '#4B2B1B';
+    ctx.fillRect(50, by, size - 100, 14);
+    hCtx.fillStyle = '#BEBEBE';
+    hCtx.fillRect(50, by, size - 100, 14);
+  }
+
+  // Lower half: recessed carved panel molding (panô âm dương)
+  ctx.strokeStyle = '#26130A';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(62, 286, size - 124, 160);
+  hCtx.strokeStyle = '#404040';
+  hCtx.lineWidth = 12;
+  hCtx.strokeRect(62, 286, size - 124, 160);
+
+  ctx.fillStyle = '#5E3824';
+  ctx.fillRect(76, 300, size - 152, 132);
+  hCtx.fillStyle = '#C2C2C2';
+  hCtx.fillRect(76, 300, size - 152, 132);
+
+  // Brass door ring / latch
+  ctx.fillStyle = '#B8893A';
+  ctx.beginPath();
+  ctx.arc(82, 252, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 1, 1, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.8, 1, 1),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: configureTexture(roughCanvas, 1, 1, false),
+    roughness: 0.72,
+    metalness: 0.04,
+    envMapIntensity: 0.28,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
+
+/**
+ * Chân tường đá xanh / gạch rêu cổ Hội An (chống cảm giác tường dán thẳng xuống đất).
+ */
+export function getWainscotStoneMaterial(): THREE.MeshStandardMaterial {
+  const key = 'stone:wainscot';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+
+  ctx.fillStyle = '#6B6356';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#585858';
+  hCtx.fillRect(0, 0, size, size);
+
+  const rows = 4;
+  const cols = 4;
+  const rH = size / rows;
+  const cW = size / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (cW * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * cW + off;
+      const y = r * rH;
+      const v = 96 + Math.floor(Math.random() * 24);
+      const moss = r >= 2 && Math.random() > 0.4;
+      ctx.fillStyle = moss
+        ? `rgb(${v - 14}, ${v - 2}, ${v - 18})`
+        : `rgb(${v + 4}, ${v}, ${v - 8})`;
+      ctx.fillRect(x + 2, y + 2, cW - 4, rH - 4);
+
+      hCtx.fillStyle = '#C8C8C8';
+      hCtx.fillRect(x + 2, y + 2, cW - 4, rH - 4);
+    }
+  }
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 4, 1, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.2, 4, 1),
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.9,
+    metalness: 0.02,
+    envMapIntensity: 0.24,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}

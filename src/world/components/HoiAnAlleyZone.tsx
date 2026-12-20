@@ -7,6 +7,8 @@ import {
   getDarkWoodMaterial,
   getHoiAnWallMaterial,
   getStonePlinthMaterial,
+  getTraditionalDoorMaterial,
+  getWainscotStoneMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
 import { registerDynamicEmissive } from '../systems/dayNightCycle';
@@ -77,7 +79,9 @@ export const HoiAnAlleyZone: React.FC = React.memo(() => {
   const roofMat = getYinYangRoofMaterial('#733B2B');
   const woodMat = getDarkWoodMaterial('dark');
   const warmWoodMat = getDarkWoodMaterial('warm');
+  const doorMat = getTraditionalDoorMaterial();
   const stoneMat = getStonePlinthMaterial();
+  const wainscotMat = getWainscotStoneMaterial();
   const cobbleMat = getCobbleStreetMaterial();
 
   return (
@@ -170,6 +174,17 @@ export const HoiAnAlleyZone: React.FC = React.memo(() => {
         <mesh position={[0, 1.85, 0.4]} material={warmWallMat} castShadow receiveShadow>
           <boxGeometry args={[7.0, 3.3, 4.6]} />
         </mesh>
+        <mesh position={[0, 0.48, 0.4]} material={wainscotMat} receiveShadow>
+          <boxGeometry args={[7.08, 0.54, 4.68]} />
+        </mesh>
+        <mesh position={[0, 1.5, -1.94]} material={doorMat}>
+          <boxGeometry args={[2.6, 2.45, 0.08]} />
+        </mesh>
+        {[-2.8, 2.8].map((px, idx) => (
+          <mesh key={`cafe-col-${idx}`} position={[px, 1.75, -2.35]} material={woodMat}>
+            <cylinderGeometry args={[0.095, 0.11, 3.1, 10]} />
+          </mesh>
+        ))}
         <mesh position={[0, 3.85, 0]} rotation={[0.35, 0, 0]} material={roofMat} castShadow>
           <boxGeometry args={[7.6, 0.14, 6.2]} />
         </mesh>
@@ -201,6 +216,17 @@ export const HoiAnAlleyZone: React.FC = React.memo(() => {
         <mesh position={[0, 1.85, 0.4]} material={wallMat} castShadow receiveShadow>
           <boxGeometry args={[7.0, 3.3, 4.6]} />
         </mesh>
+        <mesh position={[0, 0.48, 0.4]} material={wainscotMat} receiveShadow>
+          <boxGeometry args={[7.08, 0.54, 4.68]} />
+        </mesh>
+        <mesh position={[0, 1.5, -1.94]} material={doorMat}>
+          <boxGeometry args={[2.6, 2.45, 0.08]} />
+        </mesh>
+        {[-2.8, 2.8].map((px, idx) => (
+          <mesh key={`shop-col-${idx}`} position={[px, 1.75, -2.35]} material={woodMat}>
+            <cylinderGeometry args={[0.095, 0.11, 3.1, 10]} />
+          </mesh>
+        ))}
         <mesh position={[0, 3.85, 0]} rotation={[0.35, 0, 0]} material={roofMat} castShadow>
           <boxGeometry args={[7.6, 0.14, 6.2]} />
         </mesh>
