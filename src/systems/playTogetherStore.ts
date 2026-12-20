@@ -130,6 +130,27 @@ export interface PhotoAlbumItem {
   createdAt: number;
 }
 
+export interface TitleSpec {
+  id: string;
+  label: string;
+  color: string;
+  price: number;
+}
+
+export const TITLE_CATALOG: TitleSpec[] = [
+  { id: 'du-khach', label: '🏮 Du Khách Phố Hội', color: '#FDE047', price: 0 },
+  { id: 'tho-cau', label: '🎣 Thợ Câu Sông Hoài', color: '#38BDF8', price: 120 },
+  { id: 'tho-san', label: '🧭 Thợ Săn Kho Báu', color: '#34D399', price: 180 },
+  { id: 'dai-gia', label: '👑 Đại Gia Hội An', color: '#F472B6', price: 350 },
+];
+
+export interface DigSpot {
+  id: string;
+  x: number;
+  z: number;
+  active: boolean;
+}
+
 export type PetId = 'none' | 'shiba' | 'cat' | 'turtle';
 
 export interface PetSpec {
@@ -220,6 +241,16 @@ export interface PlayTogetherState {
   photoAlbum: PhotoAlbumItem[];
   luckySpinReadyAt: number;
   quizSolvedCount: number;
+  equippedTitle: string;
+  ownedTitles: string[];
+  petName: string;
+  petAffection: number;
+  petHeartTrigger: number;
+  digSpots: DigSpot[];
+  nearbyDigId: string | null;
+  shovelSwingAt: number;
+  boatRiding: boolean;
+  mobileControlsEnabled: boolean;
   giftReadyAt: number;
   activeEmote: EmoteId;
   fishingPhase: FishingPhase;
@@ -245,6 +276,13 @@ const DEFAULT_GOLDEN_LANTERNS: GoldenLanternSpot[] = [
   { id: 'gl-3', x: -8.8, y: 1.2, z: -12.0, collected: false },
   { id: 'gl-4', x: 6.2, y: 1.2, z: -32.0, collected: false },
   { id: 'gl-5', x: 0.0, y: 1.3, z: -61.5, collected: false },
+];
+
+const DEFAULT_DIG_SPOTS: DigSpot[] = [
+  { id: 'dig-1', x: -10.5, z: -58.5, active: true },
+  { id: 'dig-2', x: -5.5, z: -59.0, active: true },
+  { id: 'dig-3', x: 6.2, z: -58.8, active: true },
+  { id: 'dig-4', x: 11.4, z: -58.2, active: true },
 ];
 
 const DEFAULT_BUGS: WorldBugSpot[] = [
@@ -310,6 +348,16 @@ function loadInitial(): PlayTogetherState {
     photoAlbum: Array.isArray(saved.photoAlbum) ? saved.photoAlbum : [],
     luckySpinReadyAt: typeof saved.luckySpinReadyAt === 'number' ? saved.luckySpinReadyAt : 0,
     quizSolvedCount: typeof saved.quizSolvedCount === 'number' ? saved.quizSolvedCount : 0,
+    equippedTitle: saved.equippedTitle || 'du-khach',
+    ownedTitles: Array.isArray(saved.ownedTitles) ? saved.ownedTitles : ['du-khach'],
+    petName: saved.petName || 'Bé Bông',
+    petAffection: typeof saved.petAffection === 'number' ? saved.petAffection : 0,
+    petHeartTrigger: 0,
+    digSpots: DEFAULT_DIG_SPOTS.map((d) => ({ ...d })),
+    nearbyDigId: null,
+    shovelSwingAt: 0,
+    boatRiding: false,
+    mobileControlsEnabled: false,
     giftReadyAt: typeof saved.giftReadyAt === 'number' ? saved.giftReadyAt : 0,
     activeEmote: 'none',
     fishingPhase: 'idle',
@@ -348,6 +396,10 @@ function savePersistent(s: PlayTogetherState) {
         photoAlbum: s.photoAlbum.slice(-12),
         luckySpinReadyAt: s.luckySpinReadyAt,
         quizSolvedCount: s.quizSolvedCount,
+        equippedTitle: s.equippedTitle,
+        ownedTitles: s.ownedTitles,
+        petName: s.petName,
+        petAffection: s.petAffection,
         giftReadyAt: s.giftReadyAt,
         quests: s.quests,
       }),
@@ -902,6 +954,110 @@ export const playTogetherActions = {
       quizSolvedCount: s.quizSolvedCount + 1,
     }));
     showToast('📜 Chính xác! Ông Đồ thưởng +60 ⭐ & +1 💎!');
+  },
+
+  buyOrEquipTitle: (titleId: string) => {
+    const spec = TITLE_CATALOG.find((t) => t.id === titleId);
+    if (!spec) return;
+    if (state.ownedTitles.includes(titleId)) {
+      soundSystem.playClick();
+      update({ equippedTitle: titleId });
+      showToast(`🏷️ Đã gắn danh hiệu: ${spec.label}`);
+      return;
+    }
+    if (state.stars < spec.price) {
+      showToast('⭐ Chưa đủ Tiền Sao để mở khóa danh hiệu này!');
+      return;
+    }
+    soundSystem.playCoin();
+    update((s) => ({
+      ...s,
+      stars: s.stars - spec.price,
+      ownedTitles: [...s.ownedTitles, titleId],
+      equippedTitle: titleId,
+    }));
+    showToast(`👑 Đã mở khóa & gắn danh hiệu ${spec.label}!`);
+  },
+
+  petPetting: () => {
+    if (state.equippedPet === 'none') {
+      showToast('🐾 Bạn chưa trang bị thú cưng nào!');
+      return;
+    }
+    soundSystem.playCatch('common');
+    update((s) => ({
+      ...s,
+      petAffection: s.petAffection + 1,
+      petHeartTrigger: Date.now(),
+    }));
+    showToast(`❤️ Vuốt ve ${state.petName}! Độ thân thiết: ${state.petAffection}`);
+  },
+
+  feedPet: () => {
+    if (state.equippedPet === 'none') {
+      showToast('🐾 Bạn chưa trang bị thú cưng nào!');
+      return;
+    }
+    if (state.stars < 10) {
+      showToast('⭐ Cần 10 ⭐ để mua bánh thưởng cho thú cưng!');
+      return;
+    }
+    soundSystem.playCoin();
+    update((s) => ({
+      ...s,
+      stars: s.stars - 10,
+      petAffection: s.petAffection + 2,
+      petHeartTrigger: Date.now(),
+    }));
+    showToast(`🦴 Đã cho ${state.petName} ăn bánh! (+2 thân thiết)`);
+  },
+
+  setNearbyDig: (id: string | null) => {
+    if (state.nearbyDigId !== id) update({ nearbyDigId: id });
+  },
+
+  digNearbySpot: () => {
+    const id = state.nearbyDigId;
+    if (!id) {
+      showToast('⛏️ Hãy ra bờ Sông Hoài đứng gần ụ cát lấp lánh rồi đào!');
+      return;
+    }
+    const spot = state.digSpots.find((d) => d.id === id && d.active);
+    if (!spot) return;
+    soundSystem.playSplash();
+    const earned = 35 + Math.floor(Math.random() * 40);
+    const gotGem = Math.random() > 0.55;
+    update((s) => ({
+      ...s,
+      shovelSwingAt: Date.now(),
+      nearbyDigId: null,
+      stars: s.stars + earned,
+      gems: s.gems + (gotGem ? 1 : 0),
+      digSpots: s.digSpots.map((d) => (d.id === id ? { ...d, active: false } : d)),
+    }));
+    showToast(`⛏️ Đào được Tiền Xu Cổ: +${earned} ⭐${gotGem ? ' & +1 💎' : ''}!`);
+    window.setTimeout(() => {
+      update((s) => ({
+        ...s,
+        digSpots: s.digSpots.map((d) => (d.id === id ? { ...d, active: true } : d)),
+      }));
+    }, 15_000);
+  },
+
+  toggleBoatRide: () => {
+    const next = !state.boatRiding;
+    soundSystem.playSplash();
+    update({
+      boatRiding: next,
+      vehicle: next ? 'none' : state.vehicle,
+      skateboardActive: false,
+    });
+    showToast(next ? '🚣 Đã lên Thuyền Gỗ Sông Hoài! Dùng WASD để chèo thuyền!' : '⚓ Đã lên bờ Bến Thuyền.');
+  },
+
+  toggleMobileControls: () => {
+    soundSystem.playClick();
+    update((s) => ({ ...s, mobileControlsEnabled: !s.mobileControlsEnabled }));
   },
 };
 

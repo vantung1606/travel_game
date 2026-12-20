@@ -14,8 +14,9 @@ const BITE_RING_MAT = new THREE.MeshBasicMaterial({ color: '#FACC15', transparen
 const EYE_MAT = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.2 });
 
 export const FishingAndPetSystem: React.FC = React.memo(() => {
-  const { equippedPet, fishingPhase, worldBugs } = usePlayTogetherStore();
+  const { equippedPet, fishingPhase, worldBugs, petAffection, petHeartTrigger } = usePlayTogetherStore();
   const petGroupRef = useRef<THREE.Group>(null);
+  const petHeartRef = useRef<THREE.Group>(null);
   const petPosRef = useRef(new THREE.Vector3(1.2, 0.02, 33.2));
   const bobberRef = useRef<THREE.Group>(null);
   const bugRefs = useRef<Record<string, THREE.Group | null>>({});
@@ -59,6 +60,16 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
         );
       } else {
         petGroupRef.current.position.set(cur.x, 0.02 + Math.sin(t * 3) * 0.015, cur.z);
+      }
+      // Animate pet floating heart when petted or fed
+      if (petHeartRef.current) {
+        const elapsed = Date.now() - petHeartTrigger;
+        if (elapsed < 1600) {
+          petHeartRef.current.visible = true;
+          petHeartRef.current.position.y = 0.72 + (elapsed / 1600) * 0.55;
+        } else {
+          petHeartRef.current.visible = false;
+        }
       }
     }
 
@@ -138,6 +149,22 @@ export const FishingAndPetSystem: React.FC = React.memo(() => {
             <cylinderGeometry args={[0.025, 0.03, 0.16, 6]} />
             <meshStandardMaterial color={petSpec.accentColor} />
           </mesh>
+
+          {/* VIP Pet Golden Aura Ring */}
+          {petAffection >= 3 && (
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+              <ringGeometry args={[0.32, 0.42, 20]} />
+              <meshBasicMaterial color="#FACC15" transparent opacity={0.75} side={THREE.DoubleSide} />
+            </mesh>
+          )}
+
+          {/* Floating 3D Heart when petted/fed */}
+          <group ref={petHeartRef} position={[0, 0.72, 0.1]} visible={false}>
+            <mesh>
+              <octahedronGeometry args={[0.09, 0]} />
+              <meshStandardMaterial color="#FB7185" emissive="#F43F5E" emissiveIntensity={1.2} />
+            </mesh>
+          </group>
         </group>
       )}
 

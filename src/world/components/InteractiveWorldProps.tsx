@@ -38,12 +38,13 @@ const TANK_GLASS_MAT = new THREE.MeshStandardMaterial({
 const POT_MAT = new THREE.MeshStandardMaterial({ color: '#B45309', roughness: 0.7 });
 const BLOOM_MAT = new THREE.MeshStandardMaterial({ color: '#EC4899', roughness: 0.65 });
 const LEAF_MAT = new THREE.MeshStandardMaterial({ color: '#15803D', roughness: 0.75 });
+const SAND_MOUND_MAT = new THREE.MeshStandardMaterial({ color: '#D6B88D', roughness: 0.92 });
 
 /**
  * Các vật thể 3D tương tác Play Together: Rương kho báu, Đèn lồng vàng, Đèn hoa đăng trôi sông, và Sân Nhà Riêng.
  */
 export const InteractiveWorldProps: React.FC = React.memo(() => {
-    const { worldChests, goldenLanterns, releasedHoaDangs, placedFurniture } = usePlayTogetherStore();
+    const { worldChests, goldenLanterns, releasedHoaDangs, placedFurniture, digSpots } = usePlayTogetherStore();
     const chestLidRefs = useRef<Record<string, THREE.Group | null>>({});
     const lanternRefs = useRef<Record<string, THREE.Group | null>>({});
     const hoaDangRefs = useRef<Record<string, THREE.Group | null>>({});
@@ -115,6 +116,16 @@ export const InteractiveWorldProps: React.FC = React.memo(() => {
           }
         }
         playTogetherActions.setNearbyLantern(foundLantern);
+
+        let foundDig: string | null = null;
+        for (const ds of digSpots) {
+          if (!ds.active) continue;
+          if (Math.hypot(px - ds.x, pz - ds.z) < 2.6) {
+            foundDig = ds.id;
+            break;
+          }
+        }
+        playTogetherActions.setNearbyDig(foundDig);
 
         playTogetherActions.setNearBoatDock(pz < -51);
       }
@@ -193,6 +204,21 @@ export const InteractiveWorldProps: React.FC = React.memo(() => {
             </mesh>
           </group>
         ))}
+
+        {/* 5. 3D Riverside Dig Spots */}
+        {digSpots.map(
+          (ds) =>
+            ds.active && (
+              <group key={ds.id} position={[ds.x, 0.02, ds.z]}>
+                <mesh material={SAND_MOUND_MAT} receiveShadow>
+                  <cylinderGeometry args={[0.38, 0.56, 0.14, 12]} />
+                </mesh>
+                <mesh position={[0, 0.35, 0]} material={CHEST_GOLD_MAT}>
+                  <octahedronGeometry args={[0.09, 0]} />
+                </mesh>
+              </group>
+            ),
+        )}
 
         {/* 4. 3D My Home Patio (Sân Nhà Riêng Hội An) */}
         <group position={[8.6, 0.02, 24.5]}>

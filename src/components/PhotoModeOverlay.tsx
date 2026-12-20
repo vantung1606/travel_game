@@ -195,3 +195,4 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({ onClose }) =
     </div>
   );
 };
+

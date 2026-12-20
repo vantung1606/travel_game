@@ -22,11 +22,13 @@ import {
   OUTFIT_CATALOG,
   PET_CATALOG,
   ROD_CATALOG,
+  TITLE_CATALOG,
   VEHICLE_CATALOG,
   playTogetherActions,
   usePlayTogetherStore,
 } from '../systems/playTogetherStore';
 import { soundSystem } from '../systems/soundSystem';
+import { MobileControls } from './MobileControls';
 import { PhotoModeOverlay } from './PhotoModeOverlay';
 
 const QUIZ_QUESTIONS = [
@@ -68,6 +70,10 @@ export const PlayTogetherHud: React.FC = () => {
         playTogetherActions.toggleSkateboard();
       } else if (k === 'p') {
         setPhotoMode((prev) => !prev);
+      } else if (k === 'g') {
+        playTogetherActions.digNearbySpot();
+      } else if (k === 'r') {
+        if (store.nearBoatDock || store.boatRiding) playTogetherActions.toggleBoatRide();
       } else if (k === 'e') {
         if (store.nearbyChestId) playTogetherActions.openNearbyChest();
         else if (store.nearbyLanternId) playTogetherActions.collectNearbyLantern();
@@ -75,7 +81,7 @@ export const PlayTogetherHud: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store.nearbyChestId, store.nearbyLanternId]);
+  }, [store.nearbyChestId, store.nearbyLanternId, store.nearBoatDock, store.boatRiding]);
 
   const totalBagValue = store.fishBag.reduce((acc, item) => {
     const sp = FISH_CATALOG.find((f) => f.id === item.speciesId);
@@ -176,6 +182,18 @@ export const PlayTogetherHud: React.FC = () => {
         </button>
       )}
 
+      {store.nearbyDigId !== null && store.fishingPhase !== 'bite' && !store.nearbyChestId && !store.nearbyLanternId && (
+        <button
+          type="button"
+          onClick={playTogetherActions.digNearbySpot}
+          style={promptBtnStyle('linear-gradient(90deg, #92400E, #D97706)', '#FDE68A')}
+        >
+          ⛏️ BẤM [G] ĐÀO KHO BÁU CỔ!
+        </button>
+      )}
+
+      {store.mobileControlsEnabled && <MobileControls />}
+
       {/* Bottom Right Play Together Dock */}
       <div
         style={{
@@ -222,6 +240,15 @@ export const PlayTogetherHud: React.FC = () => {
             title="Bật/tắt Mưa rào Hội An"
           >
             {store.rainEnabled ? '🌧️ Mưa' : '☀️ Nắng'}
+          </button>
+
+          <button
+            type="button"
+            onClick={playTogetherActions.toggleMobileControls}
+            style={pillBtnStyle(store.mobileControlsEnabled ? '#059669' : '#1E293B')}
+            title="Bật/tắt phím cảm ứng Mobile"
+          >
+            📱 Touch
           </button>
 
           <button
@@ -307,6 +334,37 @@ export const PlayTogetherHud: React.FC = () => {
             >
               🪷 Thả Hoa Đăng (-15⭐)
             </button>
+          )}
+
+          {(store.nearBoatDock || store.boatRiding) && (
+            <button
+              type="button"
+              onClick={playTogetherActions.toggleBoatRide}
+              style={pillBtnStyle(store.boatRiding ? '#0284C7' : '#0F766E')}
+            >
+              🚣 {store.boatRiding ? 'Lên Bờ (R)' : 'Lái Thuyền (R)'}
+            </button>
+          )}
+
+          {store.equippedPet !== 'none' && (
+            <>
+              <button
+                type="button"
+                onClick={playTogetherActions.petPetting}
+                style={pillBtnStyle('#BE185D')}
+                title="Vuốt ve thú cưng"
+              >
+                ❤️ Vuốt Pet
+              </button>
+              <button
+                type="button"
+                onClick={playTogetherActions.feedPet}
+                style={pillBtnStyle('#9A3412')}
+                title="Cho thú cưng ăn bánh (-10⭐)"
+              >
+                🦴 Cho ăn
+              </button>
+            </>
           )}
 
           <button
@@ -492,7 +550,19 @@ export const PlayTogetherHud: React.FC = () => {
             })}
           </div>
 
-          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🐾 Thú Cưng Đồng Hành 3D</h4>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <h4 style={{ margin: 0, color: '#FDE047' }}>🐾 Thú Cưng Đồng Hành 3D (Thân thiết: {store.petAffection})</h4>
+            {store.equippedPet !== 'none' && (
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" onClick={playTogetherActions.petPetting} style={actionBtnStyle('#BE185D')}>
+                  ❤️ Vuốt ve
+                </button>
+                <button type="button" onClick={playTogetherActions.feedPet} style={actionBtnStyle('#B45309')}>
+                  🦴 Cho ăn (-10⭐)
+                </button>
+              </div>
+            )}
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
             {PET_CATALOG.map((p) => {
               const owned = store.ownedPets.includes(p.id);
@@ -508,6 +578,27 @@ export const PlayTogetherHud: React.FC = () => {
                   <div style={{ fontWeight: 700, fontSize: 12, margin: '3px 0' }}>{p.name}</div>
                   <div style={{ fontSize: 11, color: equipped ? '#86EFAC' : '#FACC15' }}>
                     {equipped ? 'Đang đi theo (Bỏ)' : owned ? 'Trang bị' : `Mua ${p.price} ⭐`}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>👑 Danh Hiệu VIP (Hiển thị trên đầu)</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 14 }}>
+            {TITLE_CATALOG.map((t) => {
+              const owned = store.ownedTitles.includes(t.id);
+              const equipped = store.equippedTitle === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => playTogetherActions.buyOrEquipTitle(t.id)}
+                  style={shopCardStyle(equipped)}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 12, color: t.color }}>{t.label}</div>
+                  <div style={{ fontSize: 11, color: equipped ? '#86EFAC' : '#FACC15', marginTop: 3 }}>
+                    {equipped ? 'Đang gắn' : owned ? 'Gắn danh hiệu' : `Mở khóa ${t.price} ⭐`}
                   </div>
                 </button>
               );

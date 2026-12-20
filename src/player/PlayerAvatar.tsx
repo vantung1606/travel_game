@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { usePlayTogetherStore } from '../systems/playTogetherStore';
+import { TITLE_CATALOG, usePlayTogetherStore } from '../systems/playTogetherStore';
 import { HoiAnCharacterRig } from '../world/components/HoiAnCharacterRig';
 import type { HumanoidAnimState } from '../world/components/HoiAnCharacterRig';
 
@@ -34,6 +34,17 @@ const NET_MESH_MAT = new THREE.MeshStandardMaterial({
 const CUP_MAT = new THREE.MeshStandardMaterial({ color: '#16A34A', roughness: 0.4 });
 const BREAD_MAT = new THREE.MeshStandardMaterial({ color: '#D97706', roughness: 0.75 });
 const BOWL_MAT = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.3 });
+const ROD_BAMBOO_MAT = new THREE.MeshStandardMaterial({ color: '#B45309', roughness: 0.65 });
+const ROD_CARBON_MAT = new THREE.MeshStandardMaterial({ color: '#1E293B', metalness: 0.5, roughness: 0.3 });
+const ROD_DRAGON_MAT = new THREE.MeshStandardMaterial({
+  color: '#EAB308',
+  metalness: 0.75,
+  roughness: 0.2,
+  emissive: '#CA8A04',
+  emissiveIntensity: 0.25,
+});
+const BOAT_WOOD_MAT = new THREE.MeshStandardMaterial({ color: '#78350F', roughness: 0.8 });
+const BOAT_TRIM_MAT = new THREE.MeshStandardMaterial({ color: '#B45309', roughness: 0.7 });
 
 /**
  * Nhân vật du khách 3D dùng hệ thống Play Together (trang phục, nón lá, emote, phương tiện 3D, vợt bắt bọ, đồ ăn).
@@ -43,6 +54,10 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
     const rootRef = useRef<THREE.Group>(null);
     const wheelRefs = useRef<Array<THREE.Mesh | null>>([]);
     const netRef = useRef<THREE.Group>(null);
+    const rodRef = useRef<THREE.Group>(null);
+    const shovelRef = useRef<THREE.Group>(null);
+    const boatRef = useRef<THREE.Group>(null);
+    const oarRef = useRef<THREE.Group>(null);
 
     const {
       equippedVariant,
@@ -51,11 +66,17 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
       vehicle,
       heldFood,
       netSwingAt,
+      shovelSwingAt,
+      fishingPhase,
+      equippedRod,
+      boatRiding,
+      equippedTitle,
       quickChatBubble,
     } = usePlayTogetherStore();
 
-    useFrame((_, delta) => {
+    useFrame((state, delta) => {
       if (!rootRef.current || !visible) return;
+      const tClock = state.clock.elapsedTime;
       const currentYaw = rootRef.current.rotation.y;
       let diff = facingYaw - currentYaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -82,9 +103,36 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
           netRef.current.visible = false;
         }
       }
+
+      // Animate shovel dig swing
+      if (shovelRef.current) {
+        const elapsed = Date.now() - shovelSwingAt;
+        if (elapsed < 650) {
+          const t = elapsed / 650;
+          shovelRef.current.visible = true;
+          shovelRef.current.rotation.x = 0.3 + Math.sin(t * Math.PI * 2) * 0.9;
+        } else {
+          shovelRef.current.visible = false;
+        }
+      }
+
+      // Animate fishing rod flex
+      if (rodRef.current && fishingPhase !== 'idle') {
+        rodRef.current.rotation.x =
+          fishingPhase === 'bite' ? 0.32 + Math.sin(tClock * 24) * 0.14 : 0.12 + Math.sin(tClock * 2) * 0.03;
+      }
+
+      // Animate boat bobbing & rowing oar
+      if (boatRef.current && boatRiding) {
+        boatRef.current.position.y = Math.sin(tClock * 2.6) * 0.035;
+        boatRef.current.rotation.z = Math.sin(tClock * 2.1) * 0.035;
+      }
+      if (oarRef.current && boatRiding) {
+        oarRef.current.rotation.x = isMoving ? Math.sin(tClock * 6.5) * 0.55 : Math.sin(tClock * 1.2) * 0.08;
+      }
     });
 
-    const onVehicle = vehicle !== 'none';
+    const onVehicle = vehicle !== 'none' || boatRiding;
     let animState: HumanoidAnimState = !isMoving ? 'idle' : speed > 5.5 ? 'run' : 'walk';
     if (onVehicle) {
       animState = 'idle';
@@ -93,7 +141,19 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
     }
 
     const avatarOffsetY =
-      vehicle === 'bicycle' ? 0.24 : vehicle === 'scooter' ? 0.16 : vehicle === 'skateboard' ? 0.08 : 0;
+      boatRiding
+        ? 0.22
+        : vehicle === 'bicycle'
+          ? 0.24
+          : vehicle === 'scooter'
+            ? 0.16
+            : vehicle === 'skateboard'
+              ? 0.08
+              : 0;
+
+    const rodMat =
+      equippedRod === 'dragon' ? ROD_DRAGON_MAT : equippedRod === 'carbon' ? ROD_CARBON_MAT : ROD_BAMBOO_MAT;
+    const titleSpec = TITLE_CATALOG.find((t) => t.id === equippedTitle) ?? TITLE_CATALOG[0];
 
     return (
       <group ref={rootRef} position={[0, -0.8, 0]}>
@@ -145,11 +205,85 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
               <coneGeometry args={[0.155, 0.28, 12, 1, true]} />
             </mesh>
           </group>
+
+          {/* 3D Fishing Rod in hand */}
+          {fishingPhase !== 'idle' && (
+            <group ref={rodRef} position={[0.25, 0.98, 0.22]}>
+              <mesh position={[0, 0.45, 0.85]} rotation={[1.05, 0, 0]} material={rodMat} castShadow>
+                <cylinderGeometry args={[0.008, 0.022, 2.0, 8]} />
+              </mesh>
+              <mesh position={[0, 0.05, 0.12]} material={CHROME_MAT}>
+                <cylinderGeometry args={[0.032, 0.032, 0.06, 10]} />
+              </mesh>
+            </group>
+          )}
+
+          {/* 3D Shovel Swing */}
+          <group ref={shovelRef} position={[0.28, 0.95, 0.2]} visible={false}>
+            <mesh position={[0, 0.1, 0.28]} rotation={[Math.PI / 3, 0, 0]} material={NET_WOOD_MAT}>
+              <cylinderGeometry args={[0.018, 0.018, 0.95, 6]} />
+            </mesh>
+            <mesh position={[0, -0.18, 0.72]} rotation={[Math.PI / 3, 0, 0]} material={CHROME_MAT}>
+              <boxGeometry args={[0.18, 0.24, 0.02]} />
+            </mesh>
+          </group>
         </group>
+
+        {/* 3D Rideable Wooden Sampan Boat */}
+        {boatRiding && (
+          <group ref={boatRef} position={[0, 0.02, 0]}>
+            <mesh position={[0, 0.12, 0]} material={BOAT_WOOD_MAT} castShadow>
+              <boxGeometry args={[1.05, 0.24, 2.6]} />
+            </mesh>
+            <mesh position={[0, 0.26, 0.25]} material={BOAT_TRIM_MAT}>
+              <boxGeometry args={[0.96, 0.06, 0.24]} />
+            </mesh>
+            <mesh position={[0, 0.26, -0.45]} material={BOAT_TRIM_MAT}>
+              <boxGeometry args={[0.96, 0.06, 0.24]} />
+            </mesh>
+            {/* Bow Lantern */}
+            <mesh position={[0, 0.52, 1.24]} material={NET_WOOD_MAT}>
+              <cylinderGeometry args={[0.025, 0.03, 0.55, 6]} />
+            </mesh>
+            <mesh position={[0, 0.72, 1.24]} material={HEADLIGHT_MAT}>
+              <sphereGeometry args={[0.1, 10, 10]} />
+            </mesh>
+            {/* Animated Rowing Oar */}
+            <group ref={oarRef} position={[0.56, 0.3, 0.1]}>
+              <mesh position={[0.25, -0.18, 0]} rotation={[0, 0, -0.9]} material={BOAT_TRIM_MAT}>
+                <cylinderGeometry args={[0.02, 0.02, 1.35, 6]} />
+              </mesh>
+              <mesh position={[0.72, -0.52, 0]} rotation={[0, 0, -0.9]} material={BOAT_WOOD_MAT}>
+                <boxGeometry args={[0.14, 0.38, 0.03]} />
+              </mesh>
+            </group>
+          </group>
+        )}
+
+        {/* VIP Title Nameplate above player head */}
+        {visible && (
+          <Html position={[0, 1.98 + avatarOffsetY, 0]} center distanceFactor={10}>
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.82)',
+                color: titleSpec.color,
+                padding: '2px 9px',
+                borderRadius: 999,
+                border: `1px solid ${titleSpec.color}`,
+                fontSize: 10,
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+              }}
+            >
+              {titleSpec.label}
+            </div>
+          </Html>
+        )}
 
         {/* Quick Chat Bubble above player head */}
         {visible && quickChatBubble && (
-          <Html position={[0, 2.25 + avatarOffsetY, 0]} center distanceFactor={9}>
+          <Html position={[0, 2.34 + avatarOffsetY, 0]} center distanceFactor={9}>
             <div
               style={{
                 background: 'rgba(255,255,255,0.96)',
