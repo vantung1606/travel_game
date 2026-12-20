@@ -10,9 +10,24 @@ import {
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
 
+import { registerDynamicEmissive } from '../systems/dayNightCycle';
+
 const GATE_SIGN_MAT = new THREE.MeshStandardMaterial({
   color: '#2A160E',
   roughness: 0.68,
+});
+
+const PERIMETER_LANTERN_MAT = new THREE.MeshStandardMaterial({
+  color: '#EF4444',
+  emissive: '#FF7B29',
+  emissiveIntensity: 0.9,
+  roughness: 0.45,
+});
+registerDynamicEmissive(PERIMETER_LANTERN_MAT, 0.2, 1.3);
+
+const TEAPOT_MAT = new THREE.MeshStandardMaterial({
+  color: '#7C3AED',
+  roughness: 0.35,
 });
 
 const GAP_WALL_SPOTS: Array<{ x: number; z: number; len: number; facing: 1 | -1 }> = [
@@ -135,6 +150,13 @@ export const HoiAnPerimeterWalls: React.FC = React.memo(() => {
           PHỐ CỔ HỘI AN
         </Text>
 
+        {/* Warm Lanterns hanging on the North Gate */}
+        {[-3.2, -1.6, 1.6, 3.2].map((lx, idx) => (
+          <mesh key={`gate-lan-${idx}`} position={[lx, 3.85, -0.25]} material={PERIMETER_LANTERN_MAT}>
+            <sphereGeometry args={[0.17, 10, 8]} />
+          </mesh>
+        ))}
+
         {/* Flanking Yellow Walls Sealing Left & Right North Ends */}
         {[-9.0, 9.0].map((wx, idx) => (
           <group key={`north-wing-${idx}`} position={[wx, 0, 0]}>
@@ -224,6 +246,59 @@ export const HoiAnPerimeterWalls: React.FC = React.memo(() => {
           <mesh position={[0, 2.02, 0]} material={roofMat}>
             <boxGeometry args={[0.62, 0.12, 13.6]} />
           </mesh>
+        </group>
+      ))}
+
+      {/* ─── 5. BIỂN CHỈ DẪN PHỐ CỔ & BÀN TRÀ VỈA HÈ ─── */}
+      {[
+        { pos: [-4.6, 0.14, 0.3] as [number, number, number], rotY: 0.45, line1: '← NGÕ CÀ PHÊ CỔ', line2: '↑ CHÙA CẦU 48M' },
+        { pos: [4.6, 0.14, -46.2] as [number, number, number], rotY: -0.45, line1: '← HOÀI RIVER CAFÉ', line2: '→ BẾN THUYỀN HOA ĐĂNG' },
+      ].map((sp, idx) => (
+        <group key={`signpost-${idx}`} position={sp.pos} rotation={[0, sp.rotY, 0]}>
+          <RigidBody type="fixed" colliders={false}>
+            <CuboidCollider args={[0.25, 1.0, 0.25]} position={[0, 1.0, 0]} />
+          </RigidBody>
+          <mesh position={[0, 1.05, 0]} material={woodMat}>
+            <cylinderGeometry args={[0.045, 0.055, 2.1, 8]} />
+          </mesh>
+          <mesh position={[0, 1.85, 0]} material={GATE_SIGN_MAT}>
+            <boxGeometry args={[1.35, 0.26, 0.06]} />
+          </mesh>
+          <Text position={[0, 1.85, 0.04]} fontSize={0.095} color="#F5C451" anchorX="center" anchorY="middle">
+            {sp.line1}
+          </Text>
+          <mesh position={[0, 1.52, 0]} material={GATE_SIGN_MAT}>
+            <boxGeometry args={[1.35, 0.26, 0.06]} />
+          </mesh>
+          <Text position={[0, 1.52, 0.04]} fontSize={0.095} color="#FDE68A" anchorX="center" anchorY="middle">
+            {sp.line2}
+          </Text>
+        </group>
+      ))}
+
+      {/* Sidewalk Tea Tables outside Trà Đạo & Cao Lầu */}
+      {[
+        [-4.45, 0.14, 24.8],
+        [4.45, 0.14, 4.5],
+      ].map((tp, idx) => (
+        <group key={`tea-table-${idx}`} position={tp as [number, number, number]}>
+          <RigidBody type="fixed" colliders={false}>
+            <CuboidCollider args={[0.36, 0.35, 0.36]} position={[0, 0.35, 0]} />
+          </RigidBody>
+          <mesh position={[0, 0.56, 0]} material={warmWoodMat} castShadow>
+            <cylinderGeometry args={[0.32, 0.32, 0.05, 10]} />
+          </mesh>
+          <mesh position={[0, 0.28, 0]} material={woodMat}>
+            <cylinderGeometry args={[0.045, 0.06, 0.54, 8]} />
+          </mesh>
+          <mesh position={[0, 0.64, 0]} material={TEAPOT_MAT}>
+            <sphereGeometry args={[0.075, 8, 8]} />
+          </mesh>
+          {[-0.45, 0.45].map((sz, sIdx) => (
+            <mesh key={`stool-${sIdx}`} position={[0, 0.18, sz]} material={warmWoodMat}>
+              <boxGeometry args={[0.26, 0.36, 0.26]} />
+            </mesh>
+          ))}
         </group>
       ))}
     </group>

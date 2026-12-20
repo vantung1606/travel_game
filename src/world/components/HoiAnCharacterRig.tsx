@@ -298,6 +298,16 @@ const InnerGlbCharacter: React.FC<HoiAnCharacterRigProps> = React.memo(
 
     useFrame(({ clock }, delta) => {
       if (!visible) return;
+      // Self-heal if StrictMode or visibility toggle stopped an active AnimationAction
+      if (currentActionRef.current && !currentActionRef.current.isRunning()) {
+        currentActionRef.current.reset().play();
+        if (animState === 'sit' || animState === 'pedal') {
+          currentActionRef.current.time = currentActionRef.current.getClip().duration * 0.9;
+        }
+      }
+      if ((animState === 'sit' || animState === 'pedal') && actions.idle && !actions.idle.isRunning()) {
+        actions.idle.reset().play();
+      }
       const d = Math.min(delta, 0.05);
       mixer.update(d);
 

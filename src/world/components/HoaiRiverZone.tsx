@@ -435,6 +435,54 @@ export const HoaiRiverZone: React.FC = React.memo(() => {
       {/* Night Festival Floating Hoa Dang & Water Reflections (Instanced) */}
       <NightFestivalHoaDang />
 
+      {/* Bến Thuyền Sông Hoài (Wooden Pier extending onto the river) */}
+      <group position={[-12.0, 0, -65.2]}>
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[1.65, 0.2, 2.3]} position={[0, -0.05, -0.8]} />
+          {/* Side pier guard rails */}
+          <CuboidCollider args={[0.15, 0.6, 2.3]} position={[-1.6, 0.5, -0.8]} />
+          <CuboidCollider args={[0.15, 0.6, 2.3]} position={[1.6, 0.5, -0.8]} />
+          <CuboidCollider args={[1.65, 0.6, 0.15]} position={[0, 0.5, -3.0]} />
+        </RigidBody>
+        {/* Pier Deck & Support Pilings */}
+        <mesh position={[0, 0.04, -0.8]} material={warmWoodMat} castShadow receiveShadow>
+          <boxGeometry args={[3.2, 0.14, 4.4]} />
+        </mesh>
+        {[
+          [-1.4, -0.35, 0.9],
+          [1.4, -0.35, 0.9],
+          [-1.4, -0.35, -2.7],
+          [1.4, -0.35, -2.7],
+        ].map((pp, idx) => (
+          <mesh key={`pier-post-${idx}`} position={pp as [number, number, number]} material={woodMat}>
+            <cylinderGeometry args={[0.11, 0.13, 1.45, 8]} />
+          </mesh>
+        ))}
+        {/* Pier Lantern Posts & Warm Lanterns */}
+        {[-1.4, 1.4].map((lx, idx) => (
+          <group key={`pier-lan-${idx}`} position={[lx, 0.95, -2.7]}>
+            <mesh material={woodMat}>
+              <cylinderGeometry args={[0.04, 0.045, 1.4, 8]} />
+            </mesh>
+            <mesh position={[0, 0.78, 0]} material={BOAT_LANTERN_MAT}>
+              <sphereGeometry args={[0.16, 10, 8]} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, 1.55, 1.15]} material={SIGN_FACE_MAT}>
+          <boxGeometry args={[2.1, 0.36, 0.08]} />
+        </mesh>
+        <Text
+          position={[0, 1.55, 1.21]}
+          fontSize={0.13}
+          color="#F5C451"
+          anchorX="center"
+          anchorY="middle"
+        >
+          BẾN THUYỀN SÔNG HOÀI
+        </Text>
+      </group>
+
       {/* Riverfront Festival Lanterns under LOD */}
       <Detailed distances={[0, 48]}>
         <group>
