@@ -22,6 +22,7 @@ import { TIME_PHASE_HOURS } from './types/game';
 import { GameHud } from './ui/GameHud';
 import { LoadingOverlay, SceneErrorFallback } from './ui/LoadingOverlay';
 import { MainMenu } from './ui/MainMenu';
+import { TourismMapModal } from './ui/TourismMapModal';
 import { TourismModal } from './ui/TourismModal';
 import type { NearbyInteractionTarget } from './world/components/LandmarkMarkers';
 import { PerformanceMonitor } from './world/components/PerformanceMonitor';
@@ -82,6 +83,19 @@ export function App() {
     isNew: boolean;
   } | null>(null);
   const [activeNpcChat, setActiveNpcChat] = useState<NpcSpec | null>(null);
+  const [showMapModal, setShowMapModal] = useState(false);
+  const [navTarget, setNavTarget] = useState<LandmarkSpec | null>(null);
+  const [souvenirCount, setSouvenirCount] = useState(0);
+
+  const handleToggleMap = useCallback(() => {
+    setShowMapModal((prev) => {
+      const next = !prev;
+      if (next && document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+      return next;
+    });
+  }, []);
 
   const handleInteract = useCallback(() => {
     if (selectedLandmark) {
@@ -117,13 +131,17 @@ export function App() {
       } else if (e.code === 'KeyE' && !e.repeat && screenState === 'playing') {
         e.preventDefault();
         handleInteract();
-      } else if (e.code === 'Escape' && selectedLandmark) {
-        setSelectedLandmark(null);
+      } else if (e.code === 'KeyM' && !e.repeat && screenState === 'playing') {
+        e.preventDefault();
+        handleToggleMap();
+      } else if (e.code === 'Escape') {
+        if (selectedLandmark) setSelectedLandmark(null);
+        if (showMapModal) setShowMapModal(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleInteract, screenState, selectedLandmark]);
+  }, [handleInteract, handleToggleMap, screenState, selectedLandmark, showMapModal]);
 
   const handleCycleQuality = useCallback(() => {
     setGraphicsQuality((prev) =>
@@ -265,6 +283,11 @@ export function App() {
           discoveredIds={discoveredIds}
           nearbyTarget={nearbyTarget}
           activeNpcChat={activeNpcChat}
+          navTarget={navTarget}
+          souvenirCount={souvenirCount}
+          onBuySouvenir={() => setSouvenirCount((c) => c + 1)}
+          onToggleMap={handleToggleMap}
+          onClearNavTarget={() => setNavTarget(null)}
           onInteract={handleInteract}
           onCloseNpcChat={() => setActiveNpcChat(null)}
           onToggleCamera={handleToggleCamera}
@@ -283,6 +306,26 @@ export function App() {
           discoveredCount={discoveredIds.length}
           totalLandmarks={HOI_AN_LANDMARKS.length}
           onClose={() => setSelectedLandmark(null)}
+        />
+      )}
+
+      {showMapModal && (
+        <TourismMapModal
+          playerPosition={
+            telemetry?.position ?? {
+              x: activeZone.spawnPosition[0],
+              y: activeZone.spawnPosition[1],
+              z: activeZone.spawnPosition[2],
+            }
+          }
+          discoveredIds={discoveredIds}
+          navTargetId={navTarget?.id ?? null}
+          onSelectNavTarget={(lm) => {
+            setNavTarget(lm);
+            setShowMapModal(false);
+          }}
+          onClearNavTarget={() => setNavTarget(null)}
+          onClose={() => setShowMapModal(false)}
         />
       )}
     </div>

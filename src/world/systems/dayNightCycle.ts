@@ -235,6 +235,7 @@ export function evaluateDayNightState(rawHours: number, out: DayNightState): voi
   out.lanternGlow = THREE.MathUtils.lerp(0.18, 1.35, nightFactor);
   out.windowGlow = THREE.MathUtils.lerp(0.08, 0.72, nightFactor);
   out.pointLightIntensity = nightFactor > 0.15 ? nightFactor * 2.8 : 0;
+  setLatestTimeSnapshot(out.hours, nightFactor);
 
   // Sun/Moon arc from East (+X) to West (-X)
   const dayAngle = ((h - 6) / 12) * Math.PI; // 0 at 6am, PI at 6pm
@@ -261,4 +262,20 @@ export function publishGameClock(clockText: string, phase: TimeOfDay): void {
   for (const listener of clockListeners) {
     listener(clockText, phase);
   }
+}
+
+let latestLiveHours = 17.6;
+let latestNightFactor = 0.5;
+
+export function setLatestTimeSnapshot(hours: number, nightFactor: number): void {
+  latestLiveHours = hours;
+  latestNightFactor = nightFactor;
+}
+
+export function getLatestTimeSnapshot(): { hours: number; nightFactor: number; phase: TimeOfDay } {
+  return {
+    hours: latestLiveHours,
+    nightFactor: latestNightFactor,
+    phase: getTimePhaseFromHours(latestLiveHours),
+  };
 }

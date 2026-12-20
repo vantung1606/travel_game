@@ -129,3 +129,4 @@ export const LandmarkMarkers: React.FC<LandmarkMarkersProps> = React.memo(
     );
   },
 );
+

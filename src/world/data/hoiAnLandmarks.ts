@@ -95,3 +95,4 @@ export function getQuestRewardBadge(discoveredCount: number, total: number): str
   if (discoveredCount >= 1) return 'Du Khách Khởi Hành';
   return 'Chưa có huy hiệu';
 }
+

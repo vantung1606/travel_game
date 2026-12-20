@@ -4,6 +4,7 @@ import type { GraphicsQuality, MapZoneConfig } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import { ChuaCauBridge } from './ChuaCauBridge';
 import { HoaiRiverZone } from './HoaiRiverZone';
+import { HoiAnAlleyZone } from './HoiAnAlleyZone';
 import { HoiAnHouse } from './HoiAnHouse';
 import { HoiAnLantern } from './HoiAnLantern';
 import { HoiAnNpcs } from './HoiAnNpcs';
@@ -49,9 +50,10 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
         streetWidth={zone.streetWidth}
       />
 
-      {/* Landmarks: Chua Cau Bridge + Hoai Riverfront & Boat Dock */}
+      {/* Landmarks: Chua Cau Bridge + Hoai Riverfront + Alleyway & Cafes */}
       <ChuaCauBridge position={[0, 0, -49.5]} />
       <HoaiRiverZone />
+      <HoiAnAlleyZone />
 
       {/* NPCs & Tourism Interaction Beacons */}
       <HoiAnNpcs activeChatNpcId={activeChatNpcId} npcPosRegistry={npcPosRegistry} />

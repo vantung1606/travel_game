@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Text } from '@react-three/drei';
+import React, { useMemo, useRef } from 'react';
+import { Detailed, Text } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -12,9 +12,9 @@ import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 const WATER_MAT = new THREE.MeshStandardMaterial({
   color: '#2A585D',
-  roughness: 0.24,
-  metalness: 0.18,
-  envMapIntensity: 0.65,
+  roughness: 0.2,
+  metalness: 0.22,
+  envMapIntensity: 0.72,
 });
 
 const BOAT_LANTERN_MAT = new THREE.MeshStandardMaterial({
@@ -25,10 +25,140 @@ const BOAT_LANTERN_MAT = new THREE.MeshStandardMaterial({
 });
 registerDynamicEmissive(BOAT_LANTERN_MAT, 0.22, 1.38);
 
+const HOA_DANG_MAT = new THREE.MeshStandardMaterial({
+  color: '#FDE68A',
+  emissive: '#FF8C24',
+  emissiveIntensity: 0.9,
+  roughness: 0.4,
+});
+registerDynamicEmissive(HOA_DANG_MAT, 0.08, 1.45);
+
+const WATER_REFLECTION_MAT = new THREE.MeshStandardMaterial({
+  color: '#FF9E2C',
+  emissive: '#FF7B1C',
+  emissiveIntensity: 0.6,
+  transparent: true,
+  opacity: 0.36,
+  roughness: 0.1,
+  depthWrite: false,
+});
+registerDynamicEmissive(WATER_REFLECTION_MAT, 0.0, 0.95);
+
 const SIGN_FACE_MAT = new THREE.MeshStandardMaterial({
   color: '#2B1910',
   roughness: 0.72,
 });
+
+const HOA_DANG_COUNT = 26;
+
+function NightFestivalHoaDang() {
+  const lanternRef = useRef<THREE.InstancedMesh>(null);
+  const reflectRef = useRef<THREE.InstancedMesh>(null);
+  const dummyRef = useRef(new THREE.Object3D());
+
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: HOA_DANG_COUNT }, (_, i) => ({
+        baseX: -22 + ((i * 7.3) % 44),
+        baseZ: -66.5 - ((i * 3.1) % 15),
+        speed: 0.22 + (i % 4) * 0.06,
+        phase: i * 0.85,
+      })),
+    [],
+  );
+
+  useFrame(({ clock }) => {
+    const lanMesh = lanternRef.current;
+    const refMesh = reflectRef.current;
+    if (!lanMesh || !refMesh) return;
+
+    const t = clock.getElapsedTime();
+    const dummy = dummyRef.current;
+
+    for (let i = 0; i < HOA_DANG_COUNT; i++) {
+      const s = seeds[i];
+      const x = ((s.baseX + t * s.speed + 24) % 48) - 24;
+      const z = s.baseZ + Math.sin(t * 0.6 + s.phase) * 0.45;
+      const bob = Math.sin(t * 1.8 + s.phase) * 0.025;
+
+      dummy.position.set(x, -0.52 + bob, z);
+      dummy.rotation.set(0, t * 0.3 + s.phase, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      lanMesh.setMatrixAt(i, dummy.matrix);
+
+      // Elongated shimmering reflection on river surface
+      dummy.position.set(x, -0.545, z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(1 + Math.sin(t * 2.5 + s.phase) * 0.18, 2.2, 1);
+      dummy.updateMatrix();
+      refMesh.setMatrixAt(i, dummy.matrix);
+    }
+    lanMesh.instanceMatrix.needsUpdate = true;
+    refMesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group name="night-festival-hoa-dang">
+      <instancedMesh ref={lanternRef} args={[undefined, undefined, HOA_DANG_COUNT]} material={HOA_DANG_MAT}>
+        <cylinderGeometry args={[0.14, 0.08, 0.12, 8]} />
+      </instancedMesh>
+      <instancedMesh ref={reflectRef} args={[undefined, undefined, HOA_DANG_COUNT]} material={WATER_REFLECTION_MAT}>
+        <circleGeometry args={[0.26, 8]} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function MovingRiverBoat({
+  z,
+  rangeX,
+  speed,
+  phase,
+  woodMat,
+  warmWoodMat,
+}: {
+  z: number;
+  rangeX: number;
+  speed: number;
+  phase: number;
+  woodMat: THREE.MeshStandardMaterial;
+  warmWoodMat: THREE.MeshStandardMaterial;
+}) {
+  const boatRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!boatRef.current) return;
+    const t = clock.getElapsedTime() * speed + phase;
+    const x = Math.sin(t) * rangeX;
+    const dir = Math.cos(t) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    boatRef.current.position.set(x, -0.56 + Math.sin(clock.getElapsedTime() * 1.6 + phase) * 0.03, z);
+    boatRef.current.rotation.y = dir;
+  });
+
+  return (
+    <group ref={boatRef} position={[0, -0.56, z]}>
+      <mesh position={[0, 0.12, 0]} material={woodMat} castShadow>
+        <boxGeometry args={[1.15, 0.34, 3.2]} />
+      </mesh>
+      <mesh position={[0, 0.2, 1.9]} rotation={[-0.26, 0, 0]} material={woodMat}>
+        <boxGeometry args={[0.72, 0.24, 0.95]} />
+      </mesh>
+      <mesh position={[0, 0.2, -1.9]} rotation={[0.26, 0, 0]} material={woodMat}>
+        <boxGeometry args={[0.72, 0.24, 0.95]} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]} material={warmWoodMat}>
+        <boxGeometry args={[0.98, 0.06, 0.32]} />
+      </mesh>
+      <mesh position={[0, 0.72, 2.05]} material={warmWoodMat}>
+        <cylinderGeometry args={[0.022, 0.028, 0.9, 6]} />
+      </mesh>
+      <mesh position={[0, 1.08, 2.16]} material={BOAT_LANTERN_MAT}>
+        <sphereGeometry args={[0.15, 10, 8]} />
+      </mesh>
+    </group>
+  );
+}
 
 function WoodenBoat({
   position,
@@ -258,6 +388,39 @@ export const HoaiRiverZone: React.FC = React.memo(() => {
         woodMat={woodMat}
         warmWoodMat={warmWoodMat}
       />
+
+      {/* Cruising Tourist Boats on Hoai River */}
+      <MovingRiverBoat
+        z={-73.5}
+        rangeX={20}
+        speed={0.075}
+        phase={0.4}
+        woodMat={woodMat}
+        warmWoodMat={warmWoodMat}
+      />
+      <MovingRiverBoat
+        z={-80.5}
+        rangeX={24}
+        speed={0.055}
+        phase={2.6}
+        woodMat={woodMat}
+        warmWoodMat={warmWoodMat}
+      />
+
+      {/* Night Festival Floating Hoa Dang & Water Reflections (Instanced) */}
+      <NightFestivalHoaDang />
+
+      {/* Riverfront Festival Lanterns under LOD */}
+      <Detailed distances={[0, 48]}>
+        <group>
+          {[-18, -13.5, -9, -4.5, 0, 4.5, 13.5, 18].map((lx, idx) => (
+            <mesh key={`river-fest-lan-${idx}`} position={[lx, 2.35, -63.6]} material={BOAT_LANTERN_MAT}>
+              <sphereGeometry args={[0.16, 10, 8]} />
+            </mesh>
+          ))}
+        </group>
+        <group />
+      </Detailed>
 
       {/* Stone Benches along the Hoai River Promenade */}
       <StoneBench position={[-11, 0.04, -62.4]} rotationY={0} stoneMat={stoneMat} />

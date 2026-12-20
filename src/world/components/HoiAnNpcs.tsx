@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { NpcSpec } from '../../types/game';
 import { HOI_AN_NPCS } from '../data/hoiAnNpcs';
 import { getDarkWoodMaterial } from '../materials/hoiAnPbrMaterials';
+import { getLatestTimeSnapshot, registerDynamicEmissive } from '../systems/dayNightCycle';
 
 // Shared geometries across all NPCs (zero duplicate buffers)
 const HEAD_GEO = new THREE.SphereGeometry(0.165, 12, 10);
@@ -15,6 +16,13 @@ const LEG_GEO = new THREE.BoxGeometry(0.14, 0.7, 0.15);
 const SKIN_MAT = new THREE.MeshStandardMaterial({ color: '#E6B89C', roughness: 0.7 });
 const HAT_MAT = new THREE.MeshStandardMaterial({ color: '#E2C792', roughness: 0.86 });
 const STALL_BASKET_MAT = new THREE.MeshStandardMaterial({ color: '#B48248', roughness: 0.88 });
+const STALL_LANTERN_MAT = new THREE.MeshStandardMaterial({
+  color: '#F59E0B',
+  emissive: '#FF9E2C',
+  emissiveIntensity: 0.7,
+  roughness: 0.45,
+});
+registerDynamicEmissive(STALL_LANTERN_MAT, 0.15, 1.35);
 const colorMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
 function getColorMaterial(hex: string): THREE.MeshStandardMaterial {
@@ -71,10 +79,19 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
       }
       if (!group.visible) group.visible = true;
 
+      const { phase } = getLatestTimeSnapshot();
+      const isEveningFestival = phase === 'sunset' || phase === 'night';
       const isTalkingToPlayer = activeChatNpcId === spec.id;
       let isWalking = false;
 
-      if (!isTalkingToPlayer && spec.speed > 0 && spec.waypoints.length > 1) {
+      // Dynamic schedule: at night, tourists gather near Hoai River / Chua Cau; speed slows slightly
+      const activeSpeed = isEveningFestival
+        ? spec.role === 'local'
+          ? spec.speed * 0.75
+          : spec.speed * 0.9
+        : spec.speed;
+
+      if (!isTalkingToPlayer && activeSpeed > 0 && spec.waypoints.length > 1) {
         const nextWp = spec.waypoints[(wpIndexRef.current + 1) % spec.waypoints.length];
         targetVecRef.current.set(nextWp[0], nextWp[1], nextWp[2]);
         const toTarget = targetVecRef.current.sub(cur);
@@ -85,7 +102,7 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
         } else {
           isWalking = true;
           toTarget.normalize();
-          const step = Math.min(dist, spec.speed * delta);
+          const step = Math.min(dist, activeSpeed * delta);
           cur.addScaledVector(toTarget, step);
 
           const desiredYaw = Math.atan2(toTarget.x, toTarget.z);
@@ -153,6 +170,10 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
             <mesh position={[0.18, 0.76, 0]} material={STALL_BASKET_MAT}>
               <cylinderGeometry args={[0.16, 0.12, 0.16, 10]} />
             </mesh>
+            {/* Stall lantern that lights up at night */}
+            <mesh position={[0, 1.32, 0]} material={STALL_LANTERN_MAT}>
+              <sphereGeometry args={[0.12, 8, 8]} />
+            </mesh>
           </group>
         )}
       </group>
@@ -182,3 +203,4 @@ export const HoiAnNpcs: React.FC<HoiAnNpcsProps> = React.memo(
     );
   },
 );
+

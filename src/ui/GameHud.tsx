@@ -8,11 +8,14 @@ import {
   Clock,
   Compass,
   LogOut,
+  Map as MapIcon,
   MapPin,
   MessageCircle,
   Moon,
+  Navigation,
   Pause,
   Play,
+  ShoppingBag,
   SlidersHorizontal,
   Sun,
   Sunrise,
@@ -21,6 +24,7 @@ import {
 import type {
   CameraMode,
   GraphicsQuality,
+  LandmarkSpec,
   NpcSpec,
   PerformanceStats,
   PlayerTelemetry,
@@ -43,6 +47,11 @@ interface GameHudProps {
   discoveredIds: string[];
   nearbyTarget: NearbyInteractionTarget;
   activeNpcChat: NpcSpec | null;
+  navTarget: LandmarkSpec | null;
+  souvenirCount: number;
+  onBuySouvenir: () => void;
+  onToggleMap: () => void;
+  onClearNavTarget: () => void;
   onInteract: () => void;
   onCloseNpcChat: () => void;
   onToggleCamera: () => void;
@@ -78,6 +87,11 @@ export const GameHud: React.FC<GameHudProps> = ({
   discoveredIds,
   nearbyTarget,
   activeNpcChat,
+  navTarget,
+  souvenirCount,
+  onBuySouvenir,
+  onToggleMap,
+  onClearNavTarget,
   onInteract,
   onCloseNpcChat,
   onToggleCamera,
@@ -174,6 +188,16 @@ export const GameHud: React.FC<GameHudProps> = ({
           >
             <Activity size={15} />
             <span>F3</span>
+          </button>
+
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onToggleMap}
+            title="Mở Bản đồ Du lịch 2D (Phím M)"
+          >
+            <MapIcon size={15} color="#38BDF8" />
+            <span>Bản đồ (M)</span>
           </button>
 
           <button
@@ -278,6 +302,54 @@ export const GameHud: React.FC<GameHudProps> = ({
       {/* Center Crosshair in First Person */}
       {isFirstPerson && <div className="hud-crosshair" />}
 
+      {/* Active Navigation Banner */}
+      {navTarget && telemetry && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 78,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(15, 23, 42, 0.85)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
+            borderRadius: 999,
+            padding: '6px 14px',
+            color: '#E0F2FE',
+            fontSize: 12.5,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            backdropFilter: 'blur(6px)',
+            zIndex: 25,
+          }}
+        >
+          <Navigation size={13} color="#38BDF8" />
+          <span>
+            Dẫn đường: <strong>{navTarget.name}</strong> (
+            {Math.round(
+              Math.hypot(
+                telemetry.position.x - navTarget.position[0],
+                telemetry.position.z - navTarget.position[2],
+              ),
+            )}
+            m)
+          </span>
+          <button
+            type="button"
+            onClick={onClearNavTarget}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#94A3B8',
+              cursor: 'pointer',
+              fontSize: 12,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* NPC Speech Bubble */}
       {activeNpcChat && (
         <div
@@ -317,6 +389,33 @@ export const GameHud: React.FC<GameHudProps> = ({
             </button>
           </div>
           <p style={{ fontSize: 13.5, lineHeight: 1.45, color: '#EFE8DC' }}>{activeNpcChat.greeting}</p>
+          {activeNpcChat.role === 'vendor' && (
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <span style={{ fontSize: 12, color: '#FDE68A' }}>
+                Đã mua kỷ niệm: <strong>{souvenirCount} món</strong>
+              </span>
+              <button
+                type="button"
+                onClick={onBuySouvenir}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#D97706',
+                  color: '#FFF',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '6px 12px',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <ShoppingBag size={13} />
+                <span>Mua đặc sản / Hoa đăng</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

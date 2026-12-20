@@ -107,3 +107,4 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     speed: 0,
   },
 ];
+

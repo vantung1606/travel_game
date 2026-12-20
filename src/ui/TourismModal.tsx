@@ -197,3 +197,4 @@ export const TourismModal: React.FC<TourismModalProps> = ({
     </div>
   );
 };
+
