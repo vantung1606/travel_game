@@ -114,11 +114,11 @@ function buildNormalMapFromHeight(
 
 function normalizeHoiAnWallTint(baseHex: string): string {
   const num = parseInt(baseHex.replace('#', ''), 16);
-  if (Number.isNaN(num)) return '#E2AF42';
+  if (Number.isNaN(num)) return '#F7CE66';
   const r = (num >> 16) & 255;
-  if (r >= 224) return '#EBC055';
-  if (r >= 212) return '#E0AC40';
-  return '#D49E38';
+  if (r >= 224) return '#FFE084';
+  if (r >= 212) return '#F7CE66';
+  return '#ECC056';
 }
 
 /**
@@ -135,11 +135,11 @@ export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMat
     color: paletteHex,
     map: loadPhotoTexture('/textures/smooth_plaster/Diffuse.jpg', 2, 1.5, true),
     normalMap: loadPhotoTexture('/textures/smooth_plaster/nor_gl.jpg', 2, 1.5, false),
-    normalScale: new THREE.Vector2(0.4, 0.4),
+    normalScale: new THREE.Vector2(0.26, 0.26),
     roughnessMap: loadPhotoTexture('/textures/smooth_plaster/Rough.jpg', 2, 1.5, false),
-    roughness: 0.9,
+    roughness: 0.88,
     metalness: 0.0,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.28,
   });
   materialCache.set(key, photoMat);
   return photoMat;
@@ -201,11 +201,11 @@ export function getCobbleStreetMaterial(): THREE.MeshStandardMaterial {
   if (cached) return cached;
 
   const photoMat = new THREE.MeshStandardMaterial({
-    color: '#CCC5B8',
-    map: loadPhotoTexture('/textures/cobblestone_02/Diffuse.jpg', 7, 42, true),
-    normalMap: loadPhotoTexture('/textures/cobblestone_02/nor_gl.jpg', 7, 42, false),
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughnessMap: loadPhotoTexture('/textures/cobblestone_02/Rough.jpg', 7, 42, false),
+    color: '#E5DFD4',
+    map: loadPhotoTexture('/textures/cobblestone_02/Diffuse.jpg', 6, 36, true),
+    normalMap: loadPhotoTexture('/textures/cobblestone_02/nor_gl.jpg', 6, 36, false),
+    normalScale: new THREE.Vector2(0.3, 0.3),
+    roughnessMap: loadPhotoTexture('/textures/cobblestone_02/Rough.jpg', 6, 36, false),
     roughness: 0.86,
     metalness: 0.02,
     envMapIntensity: 0.28,
@@ -561,6 +561,74 @@ export function getMatCuaMaterial(): THREE.MeshStandardMaterial {
     map: configureTexture(canvas, 1, 1, true),
     roughness: 0.65,
     metalness: 0.08,
+    envMapIntensity: 0.25,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
+
+let cachedGlowTexture: THREE.CanvasTexture | null = null;
+export function getLanternGlowTexture(): THREE.CanvasTexture {
+  if (cachedGlowTexture) return cachedGlowTexture;
+  const size = 128;
+  const [canvas, ctx] = createCanvas(size);
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255, 224, 160, 0.95)');
+  grad.addColorStop(0.35, 'rgba(255, 165, 70, 0.45)');
+  grad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  cachedGlowTexture = new THREE.CanvasTexture(canvas);
+  cachedGlowTexture.needsUpdate = true;
+  return cachedGlowTexture;
+}
+
+export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardMaterial {
+  const key = isFlower ? 'foliage:bougainvillea-alpha' : 'foliage:leaf-alpha';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [canvas, ctx] = createCanvas(size);
+  ctx.clearRect(0, 0, size, size);
+
+  const count = isFlower ? 36 : 42;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 16 + Math.random() * 68;
+    const x = size / 2 + Math.cos(angle) * dist;
+    const y = size / 2 + Math.sin(angle) * dist;
+    const rx = isFlower ? 14 + Math.random() * 10 : 18 + Math.random() * 14;
+    const ry = isFlower ? 10 + Math.random() * 8 : 11 + Math.random() * 8;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.random() * 0.5);
+    if (isFlower) {
+      const cols = ['#D94678', '#E86A92', '#C03563', '#436B36'];
+      ctx.fillStyle = cols[i % cols.length];
+    } else {
+      const cols = ['#355E2B', '#447236', '#548442', '#2D5024'];
+      ctx.fillStyle = cols[i % cols.length];
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.85,
+    metalness: 0.0,
     envMapIntensity: 0.25,
   });
 

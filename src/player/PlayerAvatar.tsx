@@ -36,6 +36,7 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
           modelUrl="/models/characters/readyplayer.me.glb"
           animState={animState}
           stripMixamoPrefix
+          tintHex="#2B4C7E"
           hasConicalHat
           targetHeight={1.74}
           visible={visible}

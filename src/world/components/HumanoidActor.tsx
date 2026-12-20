@@ -109,18 +109,29 @@ export const HumanoidActor: React.FC<HumanoidActorProps> = React.memo(
           mesh.castShadow = castShadow;
           mesh.receiveShadow = false;
 
-          if (tintHex && mesh.material && !Array.isArray(mesh.material)) {
+          if (mesh.material && !Array.isArray(mesh.material)) {
             const nameLower = mesh.name.toLowerCase();
-            if (
-              nameLower.includes('shirt') ||
-              nameLower.includes('top') ||
-              nameLower.includes('outfit') ||
-              nameLower.includes('coat') ||
-              nameLower.includes('ch03')
+            const stdMat = mesh.material as THREE.MeshStandardMaterial;
+            if (isMichelle) {
+              // Brighten dark skin/eyes slightly on Michelle.glb so face remains clear in shade
+              const matClone = stdMat.clone();
+              matClone.emissive.set('#2A1E18');
+              matClone.emissiveIntensity = 0.14;
+              if (tintHex) {
+                matClone.color.lerp(new THREE.Color(tintHex), 0.35);
+              }
+              mesh.material = matClone;
+            } else if (
+              tintHex &&
+              (nameLower.includes('shirt') ||
+                nameLower.includes('top') ||
+                nameLower.includes('outfit') ||
+                nameLower.includes('coat') ||
+                nameLower.includes('wolf3d_outfit'))
             ) {
-              const matClone = (mesh.material as THREE.MeshStandardMaterial).clone();
-              matClone.color.lerp(new THREE.Color(tintHex), 0.45);
-              matClone.roughness = Math.max(matClone.roughness, 0.72);
+              const matClone = stdMat.clone();
+              matClone.color.lerp(new THREE.Color(tintHex), 0.62);
+              matClone.roughness = Math.max(matClone.roughness, 0.75);
               mesh.material = matClone;
             }
           }

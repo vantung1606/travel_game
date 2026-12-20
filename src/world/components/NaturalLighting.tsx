@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { ContactShadows, Environment } from '@react-three/drei';
+import { ContactShadows, Environment, Sky } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../../types/game';
@@ -35,6 +35,7 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
   const ambientRef = useRef<THREE.AmbientLight>(null);
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const pointLightRefs = useRef<Array<THREE.PointLight | null>>([]);
+  const skyGroupRef = useRef<THREE.Group>(null);
   const lastClockRef = useRef('');
   const clockAccumRef = useRef(0);
 
@@ -68,6 +69,10 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
       dirLightRef.current.intensity = s.sunIntensity;
     }
 
+    if (skyGroupRef.current) {
+      skyGroupRef.current.visible = !s.isNight;
+    }
+
     for (const pl of pointLightRefs.current) {
       if (pl) {
         pl.intensity = s.pointLightIntensity;
@@ -89,7 +94,21 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
   return (
     <>
       <color ref={bgRef} attach="background" args={[initial.skyColor.getStyle()]} />
-      <fog ref={fogRef} attach="fog" args={[initial.skyColor.getStyle(), 32, 118]} />
+      <fog ref={fogRef} attach="fog" args={[initial.skyColor.getStyle(), 36, 125]} />
+
+      {/* Realistic daytime/sunset sky dome */}
+      <group ref={skyGroupRef}>
+        <Sky
+          distance={450000}
+          sunPosition={[26, 22, -18]}
+          inclination={0.55}
+          azimuth={0.25}
+          turbidity={5.5}
+          rayleigh={1.6}
+          mieCoefficient={0.005}
+          mieDirectionalG={0.82}
+        />
+      </group>
 
       <hemisphereLight
         ref={hemiRef}

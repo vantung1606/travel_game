@@ -3,6 +3,7 @@ import { Detailed } from '@react-three/drei';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import {
+  createLeafClusterMaterial,
   getDarkWoodMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
@@ -48,20 +49,6 @@ const STALL_GLOW_LANTERN_MAT = new THREE.MeshStandardMaterial({
   roughness: 0.5,
 });
 registerDynamicEmissive(STALL_GLOW_LANTERN_MAT, 0.18, 1.15);
-
-const BOUGAINVILLEA_LEAF_MAT = new THREE.MeshStandardMaterial({
-  color: '#3D6131',
-  roughness: 0.86,
-  side: THREE.DoubleSide,
-  envMapIntensity: 0.25,
-});
-
-const BOUGAINVILLEA_FLOWER_MAT = new THREE.MeshStandardMaterial({
-  color: '#D64B75',
-  roughness: 0.72,
-  side: THREE.DoubleSide,
-  envMapIntensity: 0.25,
-});
 
 /**
  * Giàn hoa giấy rủ tự nhiên dọc các cột/mái hiên nhà cổ (chỉ tốn 2 Draw Calls bằng InstancedMesh).
@@ -120,21 +107,24 @@ function InstancedBougainvilleaTrellises() {
     if (flowerRef.current) flowerRef.current.instanceMatrix.needsUpdate = true;
   }, [spots]);
 
+  const leafMat = createLeafClusterMaterial(false);
+  const flowerMat = createLeafClusterMaterial(true);
+
   return (
     <group name="hoi-an-bougainvillea-trellises">
       <instancedMesh
         ref={leafRef}
         args={[undefined, undefined, spots.length * leavesPerSpot]}
-        material={BOUGAINVILLEA_LEAF_MAT}
+        material={leafMat}
       >
-        <planeGeometry args={[1, 1]} />
+        <planeGeometry args={[2.1, 2.1]} />
       </instancedMesh>
       <instancedMesh
         ref={flowerRef}
         args={[undefined, undefined, spots.length * flowersPerSpot]}
-        material={BOUGAINVILLEA_FLOWER_MAT}
+        material={flowerMat}
       >
-        <planeGeometry args={[1, 1]} />
+        <planeGeometry args={[2.0, 2.0]} />
       </instancedMesh>
     </group>
   );

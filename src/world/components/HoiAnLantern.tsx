@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LanternSpec } from '../../types/game';
-import { getDarkWoodMaterial } from '../materials/hoiAnPbrMaterials';
+import { getDarkWoodMaterial, getLanternGlowTexture } from '../materials/hoiAnPbrMaterials';
 import { registerDynamicEmissive } from '../systems/dayNightCycle';
 
 interface HoiAnLanternProps {
@@ -69,6 +69,7 @@ export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) =
   const woodMat = getDarkWoodMaterial('dark');
   const silkMat = getSilkMaterial(color);
   const tasselMat = getTasselMaterial();
+  const glowTex = getLanternGlowTexture();
 
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
@@ -94,6 +95,16 @@ export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) =
         <mesh position={[0, -0.36, 0]} material={tasselMat}>
           <cylinderGeometry args={[0.01, 0.024, 0.2, 6]} />
         </mesh>
+        <sprite scale={[1.35, 1.35, 1]}>
+          <spriteMaterial
+            map={glowTex}
+            color={color}
+            transparent
+            opacity={0.42}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </sprite>
       </group>
     </group>
   );
