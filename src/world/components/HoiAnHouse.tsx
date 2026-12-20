@@ -1,31 +1,105 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Text } from '@react-three/drei';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import * as THREE from 'three';
 import type { BuildingSpec } from '../../types/game';
 import {
-  createDarkWoodMaterial,
-  createHoiAnWallMaterial,
-  createYinYangRoofMaterial,
+  getDarkWoodMaterial,
+  getHoiAnWallMaterial,
+  getStonePlinthMaterial,
+  getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
 
 interface HoiAnHouseProps {
   spec: BuildingSpec;
 }
 
+/**
+ * Kiến trúc nhà cổ Hội An nhiều lớp:
+ * - Nền đá xanh bậc thềm, hiên nhà thụt sâu (veranda arcade)
+ * - Cột gỗ lim tròn đặt trên chân tảng đá đẽo
+ * - Cửa bức bàn khung gỗ chạm khắc + cửa sổ lá sách tầng 2 + lan can con tiện
+ * - Mái ngói âm dương có hệ xà gồ rui mè + hàng trăm viên ngói 3D tối ưu qua InstancedMesh
+ */
 export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
-  const { width, depth, height, floors, wallTint, roofTint, hasBalcony, lanternColor } = spec;
+  const { width, depth, height, floors, wallTint, roofTint, hasBalcony, lanternColor, signText } = spec;
 
-  const wallMat = useMemo(() => createHoiAnWallMaterial(wallTint || '#DDA94B'), [wallTint]);
-  const roofMat = useMemo(() => createYinYangRoofMaterial(roofTint || '#7C3E2D'), [roofTint]);
-  const woodMat = useMemo(() => createDarkWoodMaterial(), []);
+  const wallMat = useMemo(() => getHoiAnWallMaterial(wallTint || '#CFA04E'), [wallTint]);
+  const roofMat = useMemo(() => getYinYangRoofMaterial(roofTint || '#733B2B'), [roofTint]);
+  const woodMat = useMemo(() => getDarkWoodMaterial('dark'), []);
+  const warmWoodMat = useMemo(() => getDarkWoodMaterial('warm'), []);
+  const stoneMat = useMemo(() => getStonePlinthMaterial(), []);
 
   const halfH = height / 2;
-  const roofHeight = 1.65;
-  const roofOverhang = 0.95;
   const frontZ = depth / 2;
+  const recessDepth = 0.85;
+  const innerFrontZ = frontZ - recessDepth;
+
+  // Roof geometry dimensions
+  const roofPitch = 0.42;
+  const roofOverhang = 1.05;
+  const slopeRun = depth / 2 + roofOverhang * 0.55;
+  const roofHeight = Math.tan(roofPitch) * slopeRun;
+  const slopeLen = slopeRun / Math.cos(roofPitch);
+  const roofWidth = width + 0.65;
+
+  // Instanced 3D Yin-Yang Roof Tiles (renders ~200 3D curved tiles in 1 draw call)
+  const tileMeshRef = useRef<THREE.InstancedMesh>(null);
+  const tileGeo = useMemo(() => {
+    const geo = new THREE.CylinderGeometry(0.11, 0.125, 0.42, 7, 1, false, 0, Math.PI);
+    geo.rotateX(Math.PI / 2);
+    return geo;
+  }, []);
+
+  const tileMatrices = useMemo(() => {
+    const matrices: THREE.Matrix4[] = [];
+    const dummy = new THREE.Object3D();
+    const cols = Math.max(10, Math.floor(roofWidth / 0.34));
+    const rowsPerSlope = 7;
+
+    for (const side of [-1, 1] as const) {
+      for (let r = 0; r < rowsPerSlope; r++) {
+        const t = (r + 0.5) / rowsPerSlope;
+        const localAlongSlope = (t - 0.5) * (slopeLen - 0.2);
+        const y = height + 0.24 + (1 - t) * roofHeight * 0.92;
+        const z = side * (t * slopeRun * 0.94);
+
+        for (let c = 0; c < cols; c++) {
+          const x = -roofWidth / 2 + 0.22 + (c * (roofWidth - 0.44)) / Math.max(1, cols - 1);
+          dummy.position.set(x, y, z + (localAlongSlope * 0.01));
+          dummy.rotation.set(side * roofPitch, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          matrices.push(dummy.matrix.clone());
+        }
+      }
+    }
+    return matrices;
+  }, [roofWidth, slopeLen, height, roofHeight, slopeRun, roofPitch]);
+
+  useEffect(() => {
+    const mesh = tileMeshRef.current;
+    if (!mesh) return;
+    tileMatrices.forEach((mat, i) => mesh.setMatrixAt(i, mat));
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [tileMatrices]);
+
+  useEffect(() => {
+    return () => {
+      tileGeo.dispose();
+    };
+  }, [tileGeo]);
+
+  // Veranda column X positions
+  const columnXs = [-width * 0.43, -width * 0.16, width * 0.16, width * 0.43];
+  const eaveRafterXs = useMemo(() => {
+    const count = Math.max(7, Math.floor(width / 1.1));
+    return Array.from({ length: count }, (_, i) => -width * 0.46 + (i * width * 0.92) / (count - 1));
+  }, [width]);
 
   return (
     <group name={spec.id} position={spec.position} rotation={[0, spec.rotationY, 0]}>
-      {/* Solid Physics Body for House Footprint */}
+      {/* Solid Physics Collider */}
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider
           args={[width / 2, halfH + 0.5, depth / 2]}
@@ -33,131 +107,281 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
         />
       </RigidBody>
 
-      {/* Stone Foundation Plinth */}
-      <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
-        <boxGeometry args={[width + 0.14, 0.32, depth + 0.14]} />
-        <meshStandardMaterial color="#6B655D" roughness={0.9} />
+      {/* Stepped Granite Foundation & Veranda Deck */}
+      <mesh position={[0, 0.11, 0]} material={stoneMat} castShadow receiveShadow>
+        <boxGeometry args={[width + 0.24, 0.22, depth + 0.24]} />
+      </mesh>
+      <mesh position={[0, 0.25, frontZ - recessDepth / 2]} material={stoneMat} receiveShadow>
+        <boxGeometry args={[width + 0.08, 0.1, recessDepth + 0.28]} />
       </mesh>
 
-      {/* Main Weathered Yellow Plaster Walls */}
-      <mesh position={[0, halfH + 0.16, 0]} material={wallMat} castShadow receiveShadow>
-        <boxGeometry args={[width, height, depth]} />
+      {/* Main House Core Body (recessed behind ground veranda, full depth on upper floor) */}
+      <mesh
+        position={[0, 1.85, -recessDepth / 2]}
+        material={wallMat}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[width, 3.3, depth - recessDepth]} />
       </mesh>
 
-      {/* Ground Floor Wooden Veranda Pillars */}
-      {[-width * 0.42, -width * 0.16, width * 0.16, width * 0.42].map((px, idx) => (
+      {/* Side Veranda Cheek Walls (framing the porch arcade) */}
+      {[-width / 2 + 0.16, width / 2 - 0.16].map((sx, idx) => (
         <mesh
           key={idx}
-          position={[px, 1.85, frontZ + 0.16]}
-          material={woodMat}
+          position={[sx, 1.85, frontZ - recessDepth / 2]}
+          material={wallMat}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[0.16, 3.4, 0.16]} />
+          <boxGeometry args={[0.32, 3.3, recessDepth]} />
         </mesh>
       ))}
 
-      {/* Wooden Shopfront Doors (Folded Open / Recessed Panels) */}
-      <mesh position={[0, 1.65, frontZ + 0.03]} material={woodMat} castShadow receiveShadow>
-        <boxGeometry args={[width * 0.56, 2.75, 0.1]} />
-      </mesh>
-
-      {/* Warm Interior Doorway Glow Backdrop */}
-      <mesh position={[0, 1.55, frontZ + 0.09]}>
-        <planeGeometry args={[width * 0.36, 2.45]} />
-        <meshStandardMaterial
-          color="#2B1B12"
-          emissive="#D97706"
-          emissiveIntensity={0.22}
-          roughness={0.8}
-        />
-      </mesh>
-
-      {/* Wooden Signboard Above Door */}
-      <mesh position={[0, 3.25, frontZ + 0.18]} material={woodMat} castShadow>
-        <boxGeometry args={[2.2, 0.46, 0.08]} />
-      </mesh>
-
-      {/* Second Floor Wooden Balcony & Louvered Shutters */}
+      {/* Upper Floor Full-Depth Wall */}
       {floors === 2 && (
-        <group position={[0, 3.7, 0]}>
-          {/* Eave / Balcony Floor Slab */}
-          <mesh position={[0, 0, frontZ + 0.45]} material={woodMat} castShadow receiveShadow>
-            <boxGeometry args={[width + 0.15, 0.14, 0.95]} />
+        <mesh
+          position={[0, 4.65, 0]}
+          material={wallMat}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[width, height - 3.3, depth]} />
+        </mesh>
+      )}
+
+      {/* Turned Wooden Veranda Pillars + Stone Plinths + Corbel Brackets */}
+      {columnXs.map((px, idx) => (
+        <group key={idx} position={[px, 0.3, frontZ - 0.14]}>
+          {/* Carved Stone Base (Chân tảng) */}
+          <mesh position={[0, 0.12, 0]} material={stoneMat} castShadow receiveShadow>
+            <cylinderGeometry args={[0.14, 0.17, 0.24, 10]} />
+          </mesh>
+          {/* Turned Ironwood Shaft */}
+          <mesh position={[0, 1.72, 0]} material={woodMat} castShadow receiveShadow>
+            <cylinderGeometry args={[0.095, 0.11, 3.0, 12]} />
+          </mesh>
+          {/* Top Wooden Bracket (Kẻ truyền) */}
+          <mesh position={[0, 3.12, -0.25]} material={woodMat} castShadow>
+            <boxGeometry args={[0.16, 0.18, 0.68]} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Veranda Header Beam */}
+      <mesh position={[0, 3.42, frontZ - 0.14]} material={woodMat} castShadow>
+        <boxGeometry args={[width - 0.2, 0.22, 0.22]} />
+      </mesh>
+
+      {/* Recessed Traditional Multi-Panel Wooden Doors (Cửa bức bàn) */}
+      <group position={[0, 1.68, innerFrontZ + 0.04]}>
+        {/* Outer Heavy Timber Frame */}
+        <mesh position={[0, 1.38, 0]} material={woodMat} castShadow>
+          <boxGeometry args={[width * 0.58, 0.16, 0.16]} />
+        </mesh>
+        {[-width * 0.28, width * 0.28].map((fx, idx) => (
+          <mesh key={idx} position={[fx, 0, 0]} material={woodMat} castShadow>
+            <boxGeometry args={[0.14, 2.76, 0.16]} />
+          </mesh>
+        ))}
+
+        {/* Warm Interior Glow Backdrop */}
+        <mesh position={[0, -0.05, -0.02]}>
+          <planeGeometry args={[width * 0.5, 2.6]} />
+          <meshStandardMaterial
+            color="#24160E"
+            emissive="#D97706"
+            emissiveIntensity={0.28}
+            roughness={0.85}
+          />
+        </mesh>
+
+        {/* 4 Recessed Timber Door Leaves (partially open at sides) */}
+        {[-width * 0.2, -width * 0.11, width * 0.11, width * 0.2].map((dx, idx) => (
+          <mesh
+            key={idx}
+            position={[dx, -0.08, 0.05]}
+            rotation={[0, idx < 2 ? 0.35 : -0.35, 0]}
+            material={warmWoodMat}
+            castShadow
+          >
+            <boxGeometry args={[width * 0.11, 2.52, 0.06]} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Traditional Carved Wooden Signboard (Bảng hiệu gỗ) */}
+      <group position={[0, 3.12, frontZ - 0.04]}>
+        <mesh material={woodMat} castShadow>
+          <boxGeometry args={[2.35, 0.52, 0.08]} />
+        </mesh>
+        <mesh position={[0, 0, 0.045]}>
+          <boxGeometry args={[2.18, 0.38, 0.02]} />
+          <meshStandardMaterial color="#2D1910" roughness={0.6} />
+        </mesh>
+        {signText && (
+          <Text
+            position={[0, 0, 0.062]}
+            fontSize={0.18}
+            color="#F5C451"
+            anchorX="center"
+            anchorY="middle"
+            letterSpacing={0.08}
+          >
+            {signText}
+          </Text>
+        )}
+      </group>
+
+      {/* 2nd Floor Cantilevered Balcony, Exposed Joists & Louvered Shutters */}
+      {floors === 2 && (
+        <group position={[0, 3.55, 0]}>
+          {/* Exposed Timber Floor Joists (Xà gồ hiên) */}
+          {eaveRafterXs.map((jx, idx) => (
+            <mesh key={idx} position={[jx, -0.05, frontZ + 0.35]} material={woodMat} castShadow>
+              <boxGeometry args={[0.1, 0.14, 0.9]} />
+            </mesh>
+          ))}
+
+          {/* Balcony Deck */}
+          <mesh position={[0, 0.06, frontZ + 0.42]} material={warmWoodMat} castShadow receiveShadow>
+            <boxGeometry args={[width + 0.1, 0.1, 0.96]} />
           </mesh>
 
           {hasBalcony && (
-            <group position={[0, 0.45, frontZ + 0.88]}>
-              {/* Top Rail */}
-              <mesh material={woodMat} castShadow>
-                <boxGeometry args={[width * 0.92, 0.08, 0.08]} />
+            <group position={[0, 0.5, frontZ + 0.84]}>
+              {/* Top & Bottom Handrails */}
+              <mesh position={[0, 0.38, 0]} material={woodMat} castShadow>
+                <boxGeometry args={[width * 0.94, 0.07, 0.09]} />
               </mesh>
-              {/* Balusters */}
-              {Array.from({ length: 11 }).map((_, idx) => {
-                const bx = -width * 0.42 + (idx * width * 0.84) / 10;
+              <mesh position={[0, -0.34, 0]} material={woodMat} castShadow>
+                <boxGeometry args={[width * 0.94, 0.06, 0.08]} />
+              </mesh>
+              {/* Turned Balusters */}
+              {Array.from({ length: 13 }).map((_, idx) => {
+                const bx = -width * 0.44 + (idx * width * 0.88) / 12;
                 return (
-                  <mesh key={idx} position={[bx, -0.22, 0]} material={woodMat} castShadow>
-                    <boxGeometry args={[0.05, 0.44, 0.05]} />
+                  <mesh key={idx} position={[bx, 0.02, 0]} material={warmWoodMat} castShadow>
+                    <cylinderGeometry args={[0.028, 0.032, 0.72, 8]} />
                   </mesh>
                 );
               })}
             </group>
           )}
 
-          {/* Upper Wooden Windows / Shutters */}
-          {[-width * 0.24, width * 0.24].map((wx, idx) => (
-            <mesh key={idx} position={[wx, 0.85, frontZ + 0.04]} material={woodMat} castShadow>
-              <boxGeometry args={[1.15, 1.35, 0.1]} />
-            </mesh>
+          {/* Upper Floor Recessed Louvered Windows */}
+          {[-width * 0.25, width * 0.25].map((wx, idx) => (
+            <group key={idx} position={[wx, 1.05, frontZ + 0.02]}>
+              {/* Window Frame */}
+              <mesh material={woodMat} castShadow>
+                <boxGeometry args={[1.28, 1.48, 0.1]} />
+              </mesh>
+              {/* Inner Louvered Shutters */}
+              <mesh position={[0, 0, 0.03]} material={warmWoodMat} castShadow>
+                <boxGeometry args={[1.08, 1.28, 0.07]} />
+              </mesh>
+              {/* Horizontal Louver Slats */}
+              {[-0.4, -0.2, 0, 0.2, 0.4].map((ly, sIdx) => (
+                <mesh
+                  key={sIdx}
+                  position={[0, ly, 0.07]}
+                  rotation={[0.35, 0, 0]}
+                  material={woodMat}
+                >
+                  <boxGeometry args={[1.02, 0.05, 0.04]} />
+                </mesh>
+              ))}
+              {/* Stone Window Sill */}
+              <mesh position={[0, -0.78, 0.06]} material={stoneMat} castShadow>
+                <boxGeometry args={[1.4, 0.1, 0.2]} />
+              </mesh>
+            </group>
           ))}
         </group>
       )}
 
-      {/* Pitched Yin-Yang Clay Tiled Roof (Front & Back Slopes) */}
-      <group position={[0, height + 0.16, 0]}>
-        {/* Front Roof Slope */}
+      {/* Eave Rafters under Roof Overhang */}
+      {eaveRafterXs.map((rx, idx) => (
         <mesh
-          position={[0, roofHeight / 2, (depth + roofOverhang) / 4]}
-          rotation={[0.42, 0, 0]}
+          key={idx}
+          position={[rx, height + 0.12, frontZ + 0.3]}
+          rotation={[roofPitch, 0, 0]}
+          material={woodMat}
+          castShadow
+        >
+          <boxGeometry args={[0.09, 0.1, 1.1]} />
+        </mesh>
+      ))}
+
+      {/* Pitched Roof Base Deck */}
+      <group position={[0, height + 0.2, 0]}>
+        <mesh
+          position={[0, roofHeight / 2, slopeRun / 2]}
+          rotation={[roofPitch, 0, 0]}
           material={roofMat}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[width + 0.5, 0.14, depth * 0.62 + roofOverhang]} />
+          <boxGeometry args={[roofWidth, 0.12, slopeLen]} />
         </mesh>
-
-        {/* Back Roof Slope */}
         <mesh
-          position={[0, roofHeight / 2, -(depth + roofOverhang) / 4]}
-          rotation={[-0.42, 0, 0]}
+          position={[0, roofHeight / 2, -slopeRun / 2]}
+          rotation={[-roofPitch, 0, 0]}
           material={roofMat}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[width + 0.5, 0.14, depth * 0.62 + roofOverhang]} />
+          <boxGeometry args={[roofWidth, 0.12, slopeLen]} />
         </mesh>
 
-        {/* Roof Ridge Beam */}
-        <mesh position={[0, roofHeight - 0.12, 0]} material={roofMat} castShadow>
-          <boxGeometry args={[width + 0.56, 0.22, 0.24]} />
+        {/* Ornate Stepped Ridge Beam (Bờ nóc) + End Finials */}
+        <mesh position={[0, roofHeight + 0.06, 0]} material={roofMat} castShadow>
+          <boxGeometry args={[roofWidth + 0.1, 0.24, 0.26]} />
         </mesh>
+        {[-roofWidth / 2, roofWidth / 2].map((fx, idx) => (
+          <mesh
+            key={idx}
+            position={[fx, roofHeight + 0.22, 0]}
+            rotation={[0, 0, idx === 0 ? 0.28 : -0.28]}
+            material={stoneMat}
+            castShadow
+          >
+            <boxGeometry args={[0.24, 0.26, 0.3]} />
+          </mesh>
+        ))}
       </group>
 
-      {/* Pair of Porch Lanterns Hanging Under Eave */}
-      {[-width * 0.34, width * 0.34].map((lx, idx) => (
-        <group key={idx} position={[lx, 2.95, frontZ + 0.55]}>
-          <mesh position={[0, 0.2, 0]}>
-            <cylinderGeometry args={[0.01, 0.01, 0.4, 6]} />
+      {/* Instanced 3D Yin-Yang Roof Tiles (1 draw call for the whole roof) */}
+      <instancedMesh
+        ref={tileMeshRef}
+        args={[tileGeo, roofMat, tileMatrices.length]}
+        castShadow
+        receiveShadow
+      />
+
+      {/* Porch Hanging Silk Lanterns */}
+      {[-width * 0.32, width * 0.32].map((lx, idx) => (
+        <group key={idx} position={[lx, 2.9, frontZ + 0.18]}>
+          <mesh position={[0, 0.22, 0]}>
+            <cylinderGeometry args={[0.01, 0.01, 0.44, 6]} />
             <meshStandardMaterial color="#1F1A17" />
           </mesh>
-          <mesh castShadow>
-            <sphereGeometry args={[0.2, 14, 12]} />
+          <mesh position={[0, 0.13, 0]}>
+            <cylinderGeometry args={[0.07, 0.09, 0.05, 10]} />
+            <meshStandardMaterial color="#2D1B12" />
+          </mesh>
+          <mesh scale={[1, 1.12, 1]} castShadow>
+            <sphereGeometry args={[0.17, 14, 12]} />
             <meshStandardMaterial
               color={lanternColor || '#E11D48'}
               emissive={lanternColor || '#E11D48'}
               emissiveIntensity={0.85}
               roughness={0.45}
             />
+          </mesh>
+          <mesh position={[0, -0.26, 0]}>
+            <cylinderGeometry args={[0.018, 0.03, 0.16, 6]} />
+            <meshStandardMaterial color="#991B1B" />
           </mesh>
         </group>
       ))}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Environment, Sky } from '@react-three/drei';
+import { ContactShadows, Environment, Sky } from '@react-three/drei';
 import type { TimeOfDay } from '../../types/game';
 
 interface NaturalLightingProps {
@@ -53,6 +53,17 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = ({ timeOfDay }) =
         shadow-camera-bottom={-45}
         shadow-bias={-0.0004}
         shadow-normalBias={0.025}
+      />
+
+      {/* Grounded contact shadows for realistic depth */}
+      <ContactShadows
+        position={[0, 0.015, 0]}
+        opacity={0.42}
+        scale={75}
+        blur={1.8}
+        far={8}
+        resolution={512}
+        frames={1}
       />
 
       {/* Subtle PBR environment reflections */}

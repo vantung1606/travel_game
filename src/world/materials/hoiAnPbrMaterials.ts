@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const materialCache = new Map<string, THREE.MeshStandardMaterial>();
+
 function createCanvas(size = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -27,203 +29,506 @@ function configureTexture(
 }
 
 /**
- * Tạo vật liệu PBR tường vôi vàng Hội An có độ sần, vết ố rêu nhẹ theo thời gian.
+ * Sinh Tangent-Space Normal Map từ Height Canvas (grayscale 0..255) bằng bộ lọc Sobel.
+ * Giúp bề mặt 3D có độ nổi khối ánh sáng thực tế thay vì chỉ dùng bumpMap đơn giản.
  */
-export function createHoiAnWallMaterial(baseHex = '#D9A74A'): THREE.MeshStandardMaterial {
-  const [colorCanvas, ctx] = createCanvas(512);
-  const [bumpCanvas, bCtx] = createCanvas(512);
+function buildNormalMapFromHeight(
+  heightCanvas: HTMLCanvasElement,
+  strength: number,
+  repeatX: number,
+  repeatY: number
+): THREE.CanvasTexture {
+  const size = heightCanvas.width;
+  const hCtx = heightCanvas.getContext('2d')!;
+  const src = hCtx.getImageData(0, 0, size, size).data;
 
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 512, 512);
+  const [normalCanvas, nCtx] = createCanvas(size);
+  const out = nCtx.createImageData(size, size);
+  const dst = out.data;
 
-  bCtx.fillStyle = '#808080';
-  bCtx.fillRect(0, 0, 512, 512);
+  const sample = (x: number, y: number): number => {
+    const wx = ((x % size) + size) % size;
+    const wy = ((y % size) + size) % size;
+    return src[(wy * size + wx) * 4] / 255;
+  };
 
-  // Subtle lime plaster grain & weathering
-  for (let i = 0; i < 4500; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const r = 1 + Math.random() * 4;
-    const alpha = 0.03 + Math.random() * 0.05;
-    ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,244,210,${alpha})` : `rgba(110,75,30,${alpha})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
 
-    const g = Math.floor(110 + Math.random() * 45);
-    bCtx.fillStyle = `rgb(${g},${g},${g})`;
-    bCtx.fillRect(x, y, r, r);
+      const dX = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+
+      let nx = -dX;
+      let ny = -dY;
+      let nz = 1.0;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len;
+      ny /= len;
+      nz /= len;
+
+      const idx = (y * size + x) * 4;
+      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
   }
 
-  // Soft moss/dampness near bottom of plaster
-  const grad = ctx.createLinearGradient(0, 380, 0, 512);
-  grad.addColorStop(0, 'rgba(65, 72, 45, 0)');
-  grad.addColorStop(1, 'rgba(55, 62, 38, 0.24)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 380, 512, 132);
-
-  const map = configureTexture(colorCanvas, 2, 2, true);
-  const bumpMap = configureTexture(bumpCanvas, 2, 2, false);
-
-  return new THREE.MeshStandardMaterial({
-    map,
-    bumpMap,
-    bumpScale: 0.025,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
+  nCtx.putImageData(out, 0, 0);
+  return configureTexture(normalCanvas, repeatX, repeatY, false);
 }
 
 /**
- * Tạo vật liệu PBR mái ngói âm dương Hội An (ngói đất nung rêu phong).
+ * Tường vôi vàng cổ Hội An: BaseColor + NormalMap + RoughnessMap + AOMap.
+ * Có độ sần vữa vôi, vết loang ẩm mốc chân tường và vết nứt nhỏ tự nhiên.
  */
-export function createYinYangRoofMaterial(baseHex = '#7C3E2D'): THREE.MeshStandardMaterial {
-  const [colorCanvas, ctx] = createCanvas(512);
-  const [bumpCanvas, bCtx] = createCanvas(512);
+export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMaterial {
+  const key = `wall:${baseHex}`;
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
+  const [aoCanvas, aoCtx] = createCanvas(size);
 
   ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 512, 512);
-  bCtx.fillStyle = '#666666';
-  bCtx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, size, size);
 
-  const cols = 16;
-  const rows = 14;
-  const colW = 512 / cols;
-  const rowH = 512 / rows;
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, size, size);
+
+  rCtx.fillStyle = '#DCDCDC'; // ~0.86 roughness
+  rCtx.fillRect(0, 0, size, size);
+
+  aoCtx.fillStyle = '#FAFAFA';
+  aoCtx.fillRect(0, 0, size, size);
+
+  // Mottled limewash patches
+  for (let i = 0; i < 600; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const rad = 8 + Math.random() * 26;
+    const warm = Math.random() > 0.45;
+    ctx.fillStyle = warm ? 'rgba(245, 224, 175, 0.045)' : 'rgba(128, 92, 42, 0.055)';
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rv = Math.floor(200 + Math.random() * 45);
+    rCtx.fillStyle = `rgba(${rv},${rv},${rv},0.22)`;
+    rCtx.beginPath();
+    rCtx.arc(x, y, rad, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+
+  // Fine sand plaster grain & micro-pits
+  for (let i = 0; i < 6000; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const s = 1 + Math.random() * 2.5;
+    const dark = Math.random() > 0.5;
+    ctx.fillStyle = dark ? 'rgba(72, 52, 26, 0.08)' : 'rgba(255, 246, 220, 0.06)';
+    ctx.fillRect(x, y, s, s);
+
+    const hv = dark ? 105 : 152;
+    hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hCtx.fillRect(x, y, s, s);
+  }
+
+  // Hairline plaster cracks
+  ctx.strokeStyle = 'rgba(72, 54, 34, 0.25)';
+  ctx.lineWidth = 1;
+  hCtx.strokeStyle = '#383838';
+  hCtx.lineWidth = 1.4;
+  for (let c = 0; c < 8; c++) {
+    let cx = Math.random() * size;
+    let cy = Math.random() * size;
+    ctx.beginPath();
+    hCtx.beginPath();
+    ctx.moveTo(cx, cy);
+    hCtx.moveTo(cx, cy);
+    for (let seg = 0; seg < 6; seg++) {
+      cx += (Math.random() - 0.5) * 34;
+      cy += Math.random() * 24;
+      ctx.lineTo(cx, cy);
+      hCtx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+    hCtx.stroke();
+  }
+
+  // Dampness & moss patina near lower wall
+  const mossGrad = ctx.createLinearGradient(0, 350, 0, size);
+  mossGrad.addColorStop(0, 'rgba(64, 72, 46, 0)');
+  mossGrad.addColorStop(0.7, 'rgba(58, 66, 40, 0.14)');
+  mossGrad.addColorStop(1, 'rgba(46, 52, 34, 0.34)');
+  ctx.fillStyle = mossGrad;
+  ctx.fillRect(0, 350, size, size - 350);
+
+  const aoGrad = aoCtx.createLinearGradient(0, 390, 0, size);
+  aoGrad.addColorStop(0, 'rgba(255,255,255,0)');
+  aoGrad.addColorStop(1, 'rgba(130,130,130,0.45)');
+  aoCtx.fillStyle = aoGrad;
+  aoCtx.fillRect(0, 390, size, size - 390);
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 2, 2, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.2, 2, 2),
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: configureTexture(roughCanvas, 2, 2, false),
+    aoMap: configureTexture(aoCanvas, 1, 1, false),
+    aoMapIntensity: 0.65,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
+
+/**
+ * Mái ngói đất nung Hội An (BaseColor + Normal + Roughness + AO).
+ */
+export function getYinYangRoofMaterial(baseHex = '#733B2B'): THREE.MeshStandardMaterial {
+  const key = `roof:${baseHex}`;
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
+  const [aoCanvas, aoCtx] = createCanvas(size);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#707070';
+  hCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#D8D8D8';
+  rCtx.fillRect(0, 0, size, size);
+  aoCtx.fillStyle = '#FFFFFF';
+  aoCtx.fillRect(0, 0, size, size);
+
+  const cols = 14;
+  const rows = 12;
+  const colW = size / cols;
+  const rowH = size / rows;
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = c * colW;
       const y = r * rowH;
 
-      // Alternating tile shading + moss specks
-      const shade = Math.random() > 0.72 ? 'rgba(62, 74, 42, 0.28)' : 'rgba(40, 16, 10, 0.16)';
-      ctx.fillStyle = shade;
+      const moss = Math.random() > 0.72;
+      ctx.fillStyle = moss ? 'rgba(66, 78, 44, 0.34)' : 'rgba(34, 15, 10, 0.18)';
       ctx.fillRect(x + 2, y + 2, colW - 4, rowH - 3);
 
-      // Curved ridge highlight
-      ctx.fillStyle = 'rgba(210, 135, 100, 0.2)';
-      ctx.fillRect(x + colW * 0.3, y, colW * 0.35, rowH);
+      // Clay highlight along tile crest
+      const g = ctx.createLinearGradient(x, y, x + colW, y);
+      g.addColorStop(0, 'rgba(20, 10, 6, 0.28)');
+      g.addColorStop(0.5, 'rgba(196, 120, 88, 0.22)');
+      g.addColorStop(1, 'rgba(20, 10, 6, 0.28)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, colW, rowH - 4);
 
-      // Tile horizontal lap shadow
-      ctx.fillStyle = 'rgba(20, 10, 8, 0.38)';
-      ctx.fillRect(x, y + rowH - 4, colW, 4);
+      // Lap shadow & AO
+      ctx.fillStyle = 'rgba(18, 8, 6, 0.42)';
+      ctx.fillRect(x, y + rowH - 5, colW, 5);
+      aoCtx.fillStyle = '#7A7A7A';
+      aoCtx.fillRect(x, y + rowH - 6, colW, 6);
 
-      // Bump ridges
-      bCtx.fillStyle = '#B8B8B8';
-      bCtx.fillRect(x + 4, y + 2, colW - 8, rowH - 5);
-      bCtx.fillStyle = '#383838';
-      bCtx.fillRect(x, y + rowH - 4, colW, 4);
+      // Height ridge
+      const hg = hCtx.createLinearGradient(x, y, x + colW, y);
+      hg.addColorStop(0, '#444444');
+      hg.addColorStop(0.5, '#EBEBEB');
+      hg.addColorStop(1, '#444444');
+      hCtx.fillStyle = hg;
+      hCtx.fillRect(x, y, colW, rowH - 4);
+      hCtx.fillStyle = '#242424';
+      hCtx.fillRect(x, y + rowH - 4, colW, 4);
+
+      const rv = moss ? 240 : 185 + Math.floor(Math.random() * 40);
+      rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rCtx.fillRect(x + 2, y + 2, colW - 4, rowH - 5);
     }
   }
 
-  return new THREE.MeshStandardMaterial({
-    map: configureTexture(colorCanvas, 4, 3, true),
-    bumpMap: configureTexture(bumpCanvas, 4, 3, false),
-    bumpScale: 0.06,
-    roughness: 0.84,
-    metalness: 0.04,
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 2, 2, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 3.2, 2, 2),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: configureTexture(roughCanvas, 2, 2, false),
+    aoMap: configureTexture(aoCanvas, 2, 2, false),
+    aoMapIntensity: 0.75,
+    roughness: 0.88,
+    metalness: 0.03,
   });
+
+  materialCache.set(key, mat);
+  return mat;
 }
 
 /**
- * Tạo vật liệu PBR gỗ lim nâu trầm cho cửa, cột, lan can Hội An.
+ * Gỗ lim nâu trầm (BaseColor + Normal + Roughness).
  */
-export function createDarkWoodMaterial(): THREE.MeshStandardMaterial {
-  const [colorCanvas, ctx] = createCanvas(512);
-  const [bumpCanvas, bCtx] = createCanvas(512);
+export function getDarkWoodMaterial(variant: 'dark' | 'warm' = 'dark'): THREE.MeshStandardMaterial {
+  const key = `wood:${variant}`;
+  const cached = materialCache.get(key);
+  if (cached) return cached;
 
-  ctx.fillStyle = '#4A2C1D';
-  ctx.fillRect(0, 0, 512, 512);
-  bCtx.fillStyle = '#808080';
-  bCtx.fillRect(0, 0, 512, 512);
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
 
-  for (let i = 0; i < 220; i++) {
-    const x = Math.random() * 512;
-    const w = 1 + Math.random() * 3;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(30,15,8,0.22)' : 'rgba(110,68,42,0.16)';
-    ctx.fillRect(x, 0, w, 512);
+  ctx.fillStyle = variant === 'dark' ? '#432719' : '#5F3924';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#B8B8B8';
+  rCtx.fillRect(0, 0, size, size);
 
-    const g = Math.floor(95 + Math.random() * 60);
-    bCtx.fillStyle = `rgb(${g},${g},${g})`;
-    bCtx.fillRect(x, 0, w, 512);
+  for (let i = 0; i < 360; i++) {
+    const x = Math.random() * size;
+    const w = 1 + Math.random() * 2.5;
+    const dark = Math.random() > 0.45;
+    ctx.fillStyle = dark ? 'rgba(22, 11, 6, 0.25)' : 'rgba(128, 80, 48, 0.16)';
+    ctx.fillRect(x, 0, w, size);
+
+    const hv = dark ? 95 : 155;
+    hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hCtx.fillRect(x, 0, w, size);
+
+    const rv = dark ? 210 : 150;
+    rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+    rCtx.fillRect(x, 0, w, size);
   }
 
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: configureTexture(colorCanvas, 1, 1, true),
-    bumpMap: configureTexture(bumpCanvas, 1, 1, false),
-    bumpScale: 0.02,
+    normalMap: buildNormalMapFromHeight(heightCanvas, 1.8, 1, 1),
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: configureTexture(roughCanvas, 1, 1, false),
     roughness: 0.68,
-    metalness: 0.05,
+    metalness: 0.04,
   });
+
+  materialCache.set(key, mat);
+  return mat;
 }
 
 /**
- * Tạo vật liệu PBR mặt đường lát đá phiến / gạch cổ Hội An.
+ * Mặt đường lát đá phiến cổ Hội An (BaseColor + Normal + Roughness + AO).
  */
-export function createCobbleStreetMaterial(): THREE.MeshStandardMaterial {
-  const [colorCanvas, ctx] = createCanvas(512);
-  const [bumpCanvas, bCtx] = createCanvas(512);
+export function getCobbleStreetMaterial(): THREE.MeshStandardMaterial {
+  const key = 'street:cobble';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
 
-  ctx.fillStyle = '#4F4A44';
-  ctx.fillRect(0, 0, 512, 512);
-  bCtx.fillStyle = '#303030';
-  bCtx.fillRect(0, 0, 512, 512);
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
+  const [aoCanvas, aoCtx] = createCanvas(size);
+
+  // Mortar bed
+  ctx.fillStyle = '#36322D';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#262626';
+  hCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#F2F2F2';
+  rCtx.fillRect(0, 0, size, size);
+  aoCtx.fillStyle = '#5E5E5E';
+  aoCtx.fillRect(0, 0, size, size);
 
   const rows = 10;
   const cols = 6;
-  const rowH = 512 / rows;
-  const colW = 512 / cols;
+  const rowH = size / rows;
+  const colW = size / cols;
 
   for (let r = 0; r < rows; r++) {
     const offset = r % 2 === 0 ? 0 : colW * 0.5;
     for (let c = -1; c <= cols; c++) {
       const x = c * colW + offset;
       const y = r * rowH;
-      const v = 92 + Math.floor(Math.random() * 28);
-      ctx.fillStyle = `rgb(${v + 4}, ${v}, ${v - 6})`;
+      const v = 86 + Math.floor(Math.random() * 26);
+
+      ctx.fillStyle = `rgb(${v + 6}, ${v + 1}, ${v - 7})`;
       ctx.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
 
-      // Subtle wear sheen in center of stone
-      ctx.fillStyle = 'rgba(255, 245, 230, 0.06)';
-      ctx.fillRect(x + 8, y + 8, colW - 16, rowH - 16);
+      // Worn smooth stone top
+      ctx.fillStyle = 'rgba(240, 228, 210, 0.08)';
+      ctx.fillRect(x + 7, y + 7, colW - 14, rowH - 14);
 
-      const bv = 155 + Math.floor(Math.random() * 45);
-      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      bCtx.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
+      const hv = 175 + Math.floor(Math.random() * 45);
+      hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+      hCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+
+      // Center of cobbles slightly smoother than mortar joints
+      const rv = 155 + Math.floor(Math.random() * 45);
+      rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+
+      aoCtx.fillStyle = '#EDEDED';
+      aoCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
     }
   }
 
-  return new THREE.MeshStandardMaterial({
-    map: configureTexture(colorCanvas, 4, 24, true),
-    bumpMap: configureTexture(bumpCanvas, 4, 24, false),
-    bumpScale: 0.045,
-    roughness: 0.78,
-    metalness: 0.06,
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 4, 22, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 3.0, 4, 22),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: configureTexture(roughCanvas, 4, 22, false),
+    aoMap: configureTexture(aoCanvas, 4, 22, false),
+    aoMapIntensity: 0.75,
+    roughness: 0.76,
+    metalness: 0.05,
   });
+
+  materialCache.set(key, mat);
+  return mat;
 }
 
 /**
- * Tạo vật liệu PBR vỉa hè gạch nung / đá xanh.
+ * Vỉa hè gạch nung / đá xanh Hội An (BaseColor + Normal + Roughness + AO).
  */
-export function createSidewalkMaterial(): THREE.MeshStandardMaterial {
-  const [colorCanvas, ctx] = createCanvas(512);
-  ctx.fillStyle = '#8A7B6A';
-  ctx.fillRect(0, 0, 512, 512);
+export function getSidewalkMaterial(): THREE.MeshStandardMaterial {
+  const key = 'street:sidewalk';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+  const [roughCanvas, rCtx] = createCanvas(size);
+
+  ctx.fillStyle = '#5D5348';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#303030';
+  hCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#EBEBEB';
+  rCtx.fillRect(0, 0, size, size);
 
   const step = 64;
-  for (let y = 0; y < 512; y += step) {
-    for (let x = 0; x < 512; x += step) {
+  for (let y = 0; y < size; y += step) {
+    for (let x = 0; x < size; x += step) {
       const delta = Math.floor(Math.random() * 18) - 9;
-      ctx.fillStyle = `rgb(${144 + delta}, ${128 + delta}, ${112 + delta})`;
+      ctx.fillStyle = `rgb(${136 + delta}, ${118 + delta}, ${102 + delta})`;
       ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+
+      const hv = 175 + Math.floor(Math.random() * 30);
+      hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+      hCtx.fillRect(x + 3, y + 3, step - 6, step - 6);
+
+      const rv = 195 + Math.floor(Math.random() * 35);
+      rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rCtx.fillRect(x + 3, y + 3, step - 6, step - 6);
     }
   }
 
-  return new THREE.MeshStandardMaterial({
-    map: configureTexture(colorCanvas, 3, 28, true),
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 2, 26, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.2, 2, 26),
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: configureTexture(roughCanvas, 2, 26, false),
     roughness: 0.86,
     metalness: 0.02,
   });
+
+  materialCache.set(key, mat);
+  return mat;
 }
 
+/**
+ * Vỏ cây nhiệt đới xù xì (BaseColor + Normal + Roughness).
+ */
+export function getTreeBarkMaterial(): THREE.MeshStandardMaterial {
+  const key = 'nature:bark';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+
+  ctx.fillStyle = '#534132';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#707070';
+  hCtx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 400; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const w = 1 + Math.random() * 3;
+    const h = 10 + Math.random() * 28;
+    const dark = Math.random() > 0.5;
+    ctx.fillStyle = dark ? 'rgba(34, 24, 16, 0.35)' : 'rgba(116, 98, 76, 0.28)';
+    ctx.fillRect(x, y, w, h);
+
+    const hv = dark ? 60 : 175;
+    hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hCtx.fillRect(x, y, w, h);
+  }
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 2, 3, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.5, 2, 3),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.94,
+    metalness: 0.01,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
+
+/**
+ * Đá tảng / chân cột / bó vỉa hè.
+ */
+export function getStonePlinthMaterial(): THREE.MeshStandardMaterial {
+  const key = 'stone:plinth';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [colorCanvas, ctx] = createCanvas(size);
+  const [heightCanvas, hCtx] = createCanvas(size);
+
+  ctx.fillStyle = '#6E685F';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 2400; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const s = 1 + Math.random() * 2.5;
+    const dark = Math.random() > 0.5;
+    ctx.fillStyle = dark ? 'rgba(40,38,34,0.16)' : 'rgba(180,174,164,0.14)';
+    ctx.fillRect(x, y, s, s);
+    const hv = dark ? 100 : 155;
+    hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hCtx.fillRect(x, y, s, s);
+  }
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(colorCanvas, 2, 2, true),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 1.8, 2, 2),
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
