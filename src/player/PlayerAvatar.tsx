@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HumanoidActor } from '../world/components/HumanoidActor';
-import type { HumanoidAnimState } from '../world/components/HumanoidActor';
+import { HoiAnCharacterRig } from '../world/components/HoiAnCharacterRig';
+import type { HumanoidAnimState } from '../world/components/HoiAnCharacterRig';
 
 interface PlayerAvatarProps {
   visible: boolean;
@@ -12,8 +12,7 @@ interface PlayerAvatarProps {
 }
 
 /**
- * Nhân vật du khách 3D dùng mô hình Humanoid GLB (readyplayer.me.glb, MIT License)
- * kết hợp bộ xương animation Idle/Walk/Run và Nón Lá Việt Nam.
+ * Nhân vật du khách 3D dùng hệ thống khớp giải phẫu mượt mà & Nón Lá Hội An.
  */
 export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
   ({ visible, isMoving, speed, facingYaw }) => {
@@ -32,12 +31,12 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
 
     return (
       <group ref={rootRef} position={[0, -0.8, 0]}>
-        <HumanoidActor
-          modelUrl="/models/characters/readyplayer.me.glb"
+        <HoiAnCharacterRig
+          variant="tourist-backpacker"
           animState={animState}
-          stripMixamoPrefix
-          tintHex="#2B4C7E"
-          hasConicalHat
+          shirtColor="#1D4ED8"
+          pantsColor="#334155"
+          hasHat
           targetHeight={1.74}
           visible={visible}
           castShadow

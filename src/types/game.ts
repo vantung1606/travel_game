@@ -109,14 +109,39 @@ export interface LandmarkSpec {
 
 export type NpcRole = 'tourist' | 'local' | 'vendor' | 'kid';
 
+export type CharacterVariantId =
+  | 'ao-dai-nu'
+  | 'ba-ba-vendor'
+  | 'local-elder'
+  | 'cyclo-driver'
+  | 'boat-rower'
+  | 'tourist-photographer'
+  | 'tourist-woman-hat'
+  | 'tourist-backpacker'
+  | 'kid-girl'
+  | 'kid-boy';
+
+export type NpcBehavior =
+  | 'patrol'
+  | 'vendor'
+  | 'photo-shooter'
+  | 'photo-subject'
+  | 'chat-pair'
+  | 'browse';
+
 export interface NpcSpec {
   id: string;
   name: string;
   role: NpcRole;
   roleLabel: string;
   greeting: string;
+  modelVariant?: CharacterVariantId;
+  behavior?: NpcBehavior;
+  lookAtPos?: [number, number, number];
   shirtColor: string;
   pantsColor: string;
+  skinTone?: string;
+  hairColor?: string;
   hasHat: boolean;
   height?: number;
   waypoints: Array<[number, number, number]>;

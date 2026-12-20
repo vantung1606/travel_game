@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Detailed, useGLTF } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
@@ -10,6 +11,7 @@ import {
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
 import { registerDynamicEmissive } from '../systems/dayNightCycle';
+import { HoiAnCharacterRig } from './HoiAnCharacterRig';
 
 const SHRUB_GLTF_URL = '/models/shrub_01/shrub_01.gltf';
 useGLTF.preload(SHRUB_GLTF_URL);
@@ -282,6 +284,115 @@ function HoiAnCyclo({
 }
 
 /**
+ * Xe Xích Lô đang chạy dọc phố cổ cùng Bác tài đạp xe & Du khách ngồi khoang trước.
+ */
+function MovingCycloWithDriver({
+  laneX,
+  minZ,
+  maxZ,
+  speed,
+  phase = 0,
+  passengerVariant = 'tourist-woman-hat',
+}: {
+  laneX: number;
+  minZ: number;
+  maxZ: number;
+  speed: number;
+  phase?: number;
+  passengerVariant?: 'tourist-woman-hat' | 'ao-dai-nu';
+}) {
+  const rootRef = useRef<THREE.Group>(null);
+  const span = maxZ - minZ;
+
+  useFrame(({ clock }) => {
+    if (!rootRef.current) return;
+    const t = clock.getElapsedTime() * speed + phase;
+    const cycle = (t % 2 + 2) % 2;
+    const goingForward = cycle < 1;
+    const u = goingForward ? cycle : 2 - cycle;
+    const z = minZ + u * span;
+    rootRef.current.position.set(laneX, 0.02, z);
+    rootRef.current.rotation.y = goingForward ? 0 : Math.PI;
+  });
+
+  return (
+    <group ref={rootRef} position={[laneX, 0.02, minZ]}>
+      <Detailed distances={[0, 36]}>
+        <group>
+          {/* 2 Front wheels + 1 Rear wheel */}
+          {[
+            [-0.48, 0.34, 0.55],
+            [0.48, 0.34, 0.55],
+            [0, 0.34, -0.85],
+          ].map((wp, idx) => (
+            <mesh
+              key={`wheel-${idx}`}
+              position={wp as [number, number, number]}
+              rotation={[0, Math.PI / 2, 0]}
+              material={TIRE_MAT}
+              castShadow
+            >
+              <torusGeometry args={[0.32, 0.04, 8, 16]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.38, -0.15]} material={CYCLO_FRAME_MAT}>
+            <boxGeometry args={[0.88, 0.06, 1.55]} />
+          </mesh>
+          <mesh position={[0, 0.56, 0.45]} material={CYCLO_SEAT_MAT} castShadow>
+            <boxGeometry args={[0.78, 0.24, 0.58]} />
+          </mesh>
+          <mesh position={[0, 0.92, 0.18]} rotation={[-0.18, 0, 0]} material={CYCLO_SEAT_MAT} castShadow>
+            <boxGeometry args={[0.78, 0.56, 0.12]} />
+          </mesh>
+          <mesh position={[0, 1.46, 0.38]} rotation={[0.18, 0, 0]} material={CANOPY_CLOTH_MAT} castShadow>
+            <boxGeometry args={[0.84, 0.08, 0.68]} />
+          </mesh>
+          {[-0.38, 0.38].map((px, idx) => (
+            <mesh key={`hood-pole-${idx}`} position={[px, 1.18, 0.14]} material={CYCLO_FRAME_MAT}>
+              <cylinderGeometry args={[0.015, 0.015, 0.65, 6]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.85, -0.62]} material={CYCLO_FRAME_MAT}>
+            <cylinderGeometry args={[0.025, 0.025, 0.72, 6]} />
+          </mesh>
+          <mesh position={[0, 1.12, -0.2]} material={CYCLO_FRAME_MAT}>
+            <boxGeometry args={[0.48, 0.035, 0.04]} />
+          </mesh>
+
+          {/* Bác tài xích lô đang đạp xe mượt mà */}
+          <group position={[0, 0.26, -0.62]}>
+            <HoiAnCharacterRig
+              variant="cyclo-driver"
+              animState="pedal"
+              hasHat
+              targetHeight={1.68}
+              castShadow={false}
+              phaseOffset={phase * 3}
+            />
+          </group>
+
+          {/* Du khách ngồi ngắm phố trên khoang trước */}
+          <group position={[0, -0.14, 0.48]}>
+            <HoiAnCharacterRig
+              variant={passengerVariant}
+              animState="idle"
+              hasHat={false}
+              targetHeight={1.62}
+              castShadow={false}
+              phaseOffset={phase * 2}
+            />
+          </group>
+        </group>
+
+        <mesh position={[0, 0.65, 0]} material={CYCLO_SEAT_MAT}>
+          <boxGeometry args={[0.9, 0.9, 1.6]} />
+        </mesh>
+      </Detailed>
+    </group>
+  );
+}
+
+/**
  * Quầy bán hàng truyền thống dọc phố cổ (Gốm, Nón lá, Đèn lồng, Quà lưu niệm).
  */
 function TraditionalMarketStall({
@@ -393,9 +504,23 @@ export const HoiAnStreetLife: React.FC = React.memo(() => {
         </group>
       ))}
 
-      {/* 3 Xe Xích Lô Hội An */}
-      <HoiAnCyclo position={[-4.55, 0.14, 21.0]} rotationY={0.18} />
-      <HoiAnCyclo position={[4.55, 0.14, -12.0]} rotationY={Math.PI - 0.15} />
+      {/* 2 Xe Xích Lô đang chạy có bác tài đạp xe & khách ngồi + 1 Xích Lô đỗ bờ sông */}
+      <MovingCycloWithDriver
+        laneX={-2.5}
+        minZ={-24}
+        maxZ={26}
+        speed={0.07}
+        phase={0.15}
+        passengerVariant="tourist-woman-hat"
+      />
+      <MovingCycloWithDriver
+        laneX={2.5}
+        minZ={-24}
+        maxZ={26}
+        speed={0.065}
+        phase={1.15}
+        passengerVariant="ao-dai-nu"
+      />
       <HoiAnCyclo position={[-6.8, 0.04, -56.2]} rotationY={Math.PI / 2} />
 
       {/* Nhiều quầy bán hàng đặc trưng dọc phố */}

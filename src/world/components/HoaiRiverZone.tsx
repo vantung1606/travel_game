@@ -9,6 +9,7 @@ import {
   getStonePlinthMaterial,
 } from '../materials/hoiAnPbrMaterials';
 import { registerDynamicEmissive } from '../systems/dayNightCycle';
+import { HoiAnCharacterRig } from './HoiAnCharacterRig';
 
 const WATER_MAT = new THREE.MeshStandardMaterial({
   color: '#2A585D',
@@ -156,6 +157,30 @@ function MovingRiverBoat({
       <mesh position={[0, 1.08, 2.16]} material={BOAT_LANTERN_MAT}>
         <sphereGeometry args={[0.15, 10, 8]} />
       </mesh>
+
+      {/* Người lái đò chèo thuyền bằng mái chèo gỗ */}
+      <group position={[0, 0.24, -1.25]}>
+        <HoiAnCharacterRig
+          variant="boat-rower"
+          animState="row"
+          hasHat
+          targetHeight={1.66}
+          castShadow={false}
+          phaseOffset={phase}
+        />
+      </group>
+
+      {/* Du khách ngồi thuyền ngắm đèn hoa đăng */}
+      <group position={[0, -0.1, 0.15]}>
+        <HoiAnCharacterRig
+          variant="tourist-woman-hat"
+          animState="idle"
+          hasHat={false}
+          targetHeight={1.62}
+          castShadow={false}
+          phaseOffset={phase + 1.1}
+        />
+      </group>
     </group>
   );
 }
