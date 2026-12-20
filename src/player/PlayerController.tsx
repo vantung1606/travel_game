@@ -1,0 +1,212 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useKeyboardControls } from '@react-three/drei';
+import { CapsuleCollider, RapierRigidBody, RigidBody } from '@react-three/rapier';
+import * as THREE from 'three';
+import type { CameraMode, PlayerTelemetry } from '../types/game';
+import { PlayerAvatar } from './PlayerAvatar';
+
+export const Controls = {
+  forward: 'forward',
+  backward: 'backward',
+  left: 'left',
+  right: 'right',
+  jump: 'jump',
+  sprint: 'sprint',
+} as const;
+
+export type ControlName = (typeof Controls)[keyof typeof Controls];
+
+interface PlayerControllerProps {
+  spawnPosition: [number, number, number];
+  cameraMode: CameraMode;
+  onToggleCamera: () => void;
+  onTelemetry?: (data: PlayerTelemetry) => void;
+}
+
+const WALK_SPEED = 4.4;
+const SPRINT_SPEED = 7.4;
+const JUMP_VELOCITY = 5.4;
+
+export const PlayerController: React.FC<PlayerControllerProps> = ({
+  spawnPosition,
+  cameraMode,
+  onToggleCamera,
+  onTelemetry,
+}) => {
+  const bodyRef = useRef<RapierRigidBody>(null);
+  const { camera, gl } = useThree();
+  const [, getKeys] = useKeyboardControls<ControlName>();
+
+  const yawRef = useRef(0);
+  const pitchRef = useRef(-0.12);
+  const isDraggingRef = useRef(false);
+  const pointerLockedRef = useRef(false);
+  const avatarYawRef = useRef(Math.PI);
+
+  const [isMoving, setIsMoving] = useState(false);
+  const [moveSpeed, setMoveSpeed] = useState(0);
+
+  const smoothCamPos = useRef(new THREE.Vector3(spawnPosition[0], spawnPosition[1] + 2, spawnPosition[2] + 4));
+  const lookTarget = useRef(new THREE.Vector3());
+  const telemetryClock = useRef(0);
+
+  // Toggle camera with 'V' key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.code === 'KeyV') {
+        onToggleCamera();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onToggleCamera]);
+
+  // Pointer Lock + Drag-Look mouse controls
+  useEffect(() => {
+    const dom = gl.domElement;
+
+    const applyDelta = (dx: number, dy: number) => {
+      const sensitivity = 0.0022;
+      yawRef.current -= dx * sensitivity;
+      pitchRef.current = THREE.MathUtils.clamp(
+        pitchRef.current - dy * sensitivity,
+        -1.15,
+        1.15
+      );
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) {
+        isDraggingRef.current = true;
+        if (document.pointerLockElement !== dom) {
+          dom.requestPointerLock?.();
+        }
+      }
+    };
+
+    const onMouseUp = () => {
+      isDraggingRef.current = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (document.pointerLockElement === dom || isDraggingRef.current) {
+        applyDelta(e.movementX, e.movementY);
+      }
+    };
+
+    const onPointerLockChange = () => {
+      pointerLockedRef.current = document.pointerLockElement === dom;
+    };
+
+    dom.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+
+    return () => {
+      dom.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+    };
+  }, [gl]);
+
+  useFrame((_, delta) => {
+    const body = bodyRef.current;
+    if (!body) return;
+
+    const { forward, backward, left, right, jump, sprint } = getKeys();
+    const currentVel = body.linvel();
+    const pos = body.translation();
+
+    // Movement vector relative to camera yaw
+    const forwardVec = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
+    const rightVec = new THREE.Vector3(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
+
+    const moveDir = new THREE.Vector3();
+    if (forward) moveDir.add(forwardVec);
+    if (backward) moveDir.sub(forwardVec);
+    if (right) moveDir.add(rightVec);
+    if (left) moveDir.sub(rightVec);
+
+    const moving = moveDir.lengthSq() > 0.001;
+    const targetSpeed = sprint ? SPRINT_SPEED : WALK_SPEED;
+
+    if (moving) {
+      moveDir.normalize().multiplyScalar(targetSpeed);
+      avatarYawRef.current = Math.atan2(moveDir.x, moveDir.z);
+    }
+
+    const isGrounded = Math.abs(currentVel.y) < 0.16 && pos.y < 1.6;
+    const nextVy = jump && isGrounded ? JUMP_VELOCITY : currentVel.y;
+
+    body.setLinvel(
+      {
+        x: moving ? moveDir.x : THREE.MathUtils.lerp(currentVel.x, 0, Math.min(1, delta * 14)),
+        y: nextVy,
+        z: moving ? moveDir.z : THREE.MathUtils.lerp(currentVel.z, 0, Math.min(1, delta * 14)),
+      },
+      true
+    );
+
+    setIsMoving((prev) => (prev !== moving ? moving : prev));
+    const horizSpeed = Math.hypot(currentVel.x, currentVel.z);
+    setMoveSpeed((prev) => (Math.abs(prev - horizSpeed) > 0.25 ? horizSpeed : prev));
+
+    // Camera positioning: First-Person vs Third-Person
+    if (cameraMode === 'first-person') {
+      const eyePos = new THREE.Vector3(pos.x, pos.y + 0.68, pos.z);
+      camera.position.lerp(eyePos, Math.min(1, delta * 24));
+      const euler = new THREE.Euler(pitchRef.current, yawRef.current, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+    } else {
+      const dist = 4.2;
+      const horizDist = dist * Math.cos(pitchRef.current * 0.6);
+      const camX = pos.x + Math.sin(yawRef.current) * horizDist;
+      const camZ = pos.z + Math.cos(yawRef.current) * horizDist;
+      const camY = Math.max(pos.y + 0.6, pos.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
+
+      const desiredPos = new THREE.Vector3(camX, camY, camZ);
+      smoothCamPos.current.lerp(desiredPos, Math.min(1, delta * 10));
+      camera.position.copy(smoothCamPos.current);
+
+      lookTarget.current.set(pos.x, pos.y + 0.72, pos.z);
+      camera.lookAt(lookTarget.current);
+    }
+
+    // Throttle telemetry updates to ~10 Hz
+    telemetryClock.current += delta;
+    if (telemetryClock.current >= 0.1 && onTelemetry) {
+      telemetryClock.current = 0;
+      onTelemetry({
+        position: { x: pos.x, y: pos.y, z: pos.z },
+        speed: horizSpeed,
+        cameraMode,
+        pointerLocked: pointerLockedRef.current,
+        isGrounded,
+      });
+    }
+  });
+
+  return (
+    <RigidBody
+      ref={bodyRef}
+      colliders={false}
+      mass={1}
+      type="dynamic"
+      position={spawnPosition}
+      enabledRotations={[false, false, false]}
+      linearDamping={0.4}
+    >
+      <CapsuleCollider args={[0.45, 0.35]} />
+      <PlayerAvatar
+        visible={cameraMode === 'third-person'}
+        isMoving={isMoving}
+        speed={moveSpeed}
+        facingYaw={avatarYawRef.current}
+      />
+    </RigidBody>
+  );
+};

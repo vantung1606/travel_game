@@ -1,0 +1,62 @@
+import React from 'react';
+import { Environment, Sky } from '@react-three/drei';
+import type { TimeOfDay } from '../../types/game';
+
+interface NaturalLightingProps {
+  timeOfDay: TimeOfDay;
+}
+
+export const NaturalLighting: React.FC<NaturalLightingProps> = ({ timeOfDay }) => {
+  const isGolden = timeOfDay === 'golden-hour';
+
+  const sunPosition: [number, number, number] = isGolden ? [32, 16, -24] : [26, 38, 18];
+  const sunColor = isGolden ? '#FFC88A' : '#FFF6E5';
+  const sunIntensity = isGolden ? 2.8 : 3.1;
+  const ambientIntensity = isGolden ? 0.35 : 0.48;
+  const fogColor = isGolden ? '#E5C6A4' : '#DCE7EE';
+
+  return (
+    <>
+      <color attach="background" args={[fogColor]} />
+      <fog attach="fog" args={[fogColor, 34, 115]} />
+
+      <Sky
+        distance={450000}
+        sunPosition={sunPosition}
+        inclination={isGolden ? 0.48 : 0.6}
+        azimuth={0.25}
+        turbidity={isGolden ? 8.5 : 4.2}
+        rayleigh={isGolden ? 2.4 : 1.1}
+        mieCoefficient={0.005}
+        mieDirectionalG={0.82}
+      />
+
+      {/* Soft sky/ground bounce illumination */}
+      <hemisphereLight
+        args={[isGolden ? '#FFE2B8' : '#EBF5FF', '#6F5842', isGolden ? 0.75 : 0.9]}
+      />
+      <ambientLight intensity={ambientIntensity} color="#FFF8EE" />
+
+      {/* Main Sunlight with high-resolution soft shadows */}
+      <directionalLight
+        position={sunPosition}
+        intensity={sunIntensity}
+        color={sunColor}
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-near={1}
+        shadow-camera-far={130}
+        shadow-camera-left={-45}
+        shadow-camera-right={45}
+        shadow-camera-top={45}
+        shadow-camera-bottom={-45}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.025}
+      />
+
+      {/* Subtle PBR environment reflections */}
+      <Environment preset={isGolden ? 'sunset' : 'park'} environmentIntensity={0.45} />
+    </>
+  );
+};

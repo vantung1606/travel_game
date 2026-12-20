@@ -1,0 +1,385 @@
+:root {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #f8f4ec;
+  background-color: #1c1612;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.game-viewport {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #1c1612;
+}
+
+/* ─── MAIN MENU ─── */
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at center, rgba(24, 18, 14, 0.48), rgba(16, 12, 9, 0.78));
+  backdrop-filter: blur(6px);
+}
+
+.menu-card {
+  width: 100%;
+  max-width: 560px;
+  background: rgba(28, 22, 18, 0.9);
+  border: 1px solid rgba(245, 198, 118, 0.25);
+  border-radius: 18px;
+  padding: 28px 30px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.menu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.menu-title {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fffaf0;
+  letter-spacing: -0.02em;
+}
+
+.menu-subtitle {
+  font-size: 13.5px;
+  color: #d6c8b4;
+  margin-top: -8px;
+}
+
+.menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c7b8a3;
+}
+
+.time-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.time-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e7dccb;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.time-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.time-btn.active {
+  background: rgba(217, 119, 6, 0.22);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.controls-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.control-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #f59e0b;
+}
+
+.control-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.control-item strong {
+  font-size: 12.5px;
+  color: #fff7ed;
+}
+
+.control-item span {
+  font-size: 12px;
+  color: #bcae9c;
+}
+
+.start-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #c2410c, #d97706);
+  color: #ffffff;
+  font-size: 15.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(194, 65, 12, 0.38);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.start-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.menu-footnote {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #9f917f;
+  text-align: center;
+}
+
+/* ─── GAME HUD ─── */
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 20px;
+}
+
+.hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hud-zone-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(20, 16, 13, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #fbbf24;
+}
+
+.hud-zone-pill > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-zone-pill strong {
+  font-size: 13px;
+  color: #fffaf0;
+}
+
+.hud-zone-pill span {
+  font-size: 11px;
+  color: #cbbfa9;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 16, 13, 0.75);
+  backdrop-filter: blur(8px);
+  color: #f8f4ec;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.hud-btn:hover {
+  background: rgba(38, 30, 24, 0.92);
+}
+
+.hud-btn.danger:hover {
+  background: rgba(153, 27, 27, 0.85);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.hud-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.hud-bottom {
+  display: flex;
+  justify-content: center;
+}
+
+.hud-hint-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 16, 13, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  color: #e7dccb;
+}
+
+/* ─── LOADING & ERROR ─── */
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1c1612;
+  padding: 20px;
+}
+
+.loading-box {
+  max-width: 380px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #fbbf24;
+}
+
+.loading-box h2 {
+  font-size: 18px;
+  color: #fffaf0;
+}
+
+.loading-box p {
+  font-size: 13px;
+  color: #c7b8a3;
+}
+
+.loading-box.error {
+  color: #f87171;
+}
+
+.spin-icon {
+  animation: spin 1.1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.retry-btn {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #c2410c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.asset-toast {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(127, 29, 29, 0.92);
+  color: #fee2e2;
+  font-size: 12.5px;
+}
+
+.asset-toast button {
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11.5px;
+}
