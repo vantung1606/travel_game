@@ -122,8 +122,8 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
         intensity={initial.sunIntensity}
         color={initial.sunColor}
         castShadow={graphicsQuality !== 'low'}
-        shadow-mapSize-width={graphicsQuality === 'high' ? 1536 : 1024}
-        shadow-mapSize-height={graphicsQuality === 'high' ? 1536 : 1024}
+        shadow-mapSize-width={graphicsQuality === 'high' ? 1024 : 768}
+        shadow-mapSize-height={graphicsQuality === 'high' ? 1024 : 768}
         shadow-camera-near={1}
         shadow-camera-far={135}
         shadow-camera-left={-48}
@@ -156,7 +156,7 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
           scale={75}
           blur={1.8}
           far={8}
-          resolution={512}
+          resolution={256}
           frames={1}
         />
       )}
