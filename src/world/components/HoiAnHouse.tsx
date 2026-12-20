@@ -535,7 +535,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
       <instancedMesh ref={eaveCapsRef} args={[eaveCapGeo, roofMat, eaveCapCount]} />
 
       {/* Fine Architectural Details under LOD */}
-      <Detailed distances={[0, 28]}>
+      <Detailed distances={[0, 22]}>
         <group>
           <instancedMesh
             ref={rafterRef}

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { playTogetherActions, usePlayTogetherSelector } from '../../systems/playTogetherStore';
+import { playTogetherActions, SHOP_ZONES, usePlayTogetherSelector } from '../../systems/playTogetherStore';
 
 const CHEST_WOOD_MAT = new THREE.MeshStandardMaterial({ color: '#78350F', roughness: 0.75 });
 const CHEST_GOLD_MAT = new THREE.MeshStandardMaterial({
@@ -131,6 +131,15 @@ export const InteractiveWorldProps: React.FC = React.memo(() => {
         }
         playTogetherActions.setNearbyDig(foundDig);
 
+        let foundShop: string | null = null;
+        for (const sz of SHOP_ZONES) {
+          if (Math.hypot(px - sz.x, pz - sz.z) < 2.8) {
+            foundShop = sz.id;
+            break;
+          }
+        }
+        playTogetherActions.setNearbyShop(foundShop);
+
         playTogetherActions.setNearBoatDock(pz < -51);
       }
     });
@@ -223,6 +232,13 @@ export const InteractiveWorldProps: React.FC = React.memo(() => {
               </group>
             ),
         )}
+
+        {/* 6. 3D Interactive Shopfront Beacons */}
+        {SHOP_ZONES.map((sz) => (
+          <mesh key={sz.id} position={[sz.x, 0.05, sz.z]} rotation={[-Math.PI / 2, 0, 0]} material={CHEST_GOLD_MAT}>
+            <ringGeometry args={[0.58, 0.74, 24]} />
+          </mesh>
+        ))}
 
         {/* 4. 3D My Home Patio (Sân Nhà Riêng Hội An) */}
         <group position={[8.6, 0.02, 24.5]}>

@@ -144,6 +144,23 @@ export const TITLE_CATALOG: TitleSpec[] = [
   { id: 'dai-gia', label: '👑 Đại Gia Hội An', color: '#F472B6', price: 350 },
 ];
 
+export interface ShopZoneSpec {
+  id: string;
+  name: string;
+  tab: 'shop' | 'fun';
+  x: number;
+  z: number;
+  emoji: string;
+}
+
+export const SHOP_ZONES: ShopZoneSpec[] = [
+  { id: 'shop-tea', name: 'Quán Trà Đạo & Nước Mót', tab: 'fun', x: -4.8, z: 26.0, emoji: '🥤' },
+  { id: 'shop-lantern', name: 'Tiệm Đèn Lồng & Nội Thất', tab: 'shop', x: -4.8, z: 15.5, emoji: '🏮' },
+  { id: 'shop-tailor', name: 'Tiệm May Đo Áo Dài', tab: 'shop', x: -4.8, z: -6.5, emoji: '👘' },
+  { id: 'shop-gear', name: 'Tiệm Cần Câu & Xe Cổ', tab: 'shop', x: 4.8, z: -27.5, emoji: '🎣' },
+  { id: 'shop-market', name: 'Chợ Đêm Bạch Đằng', tab: 'fun', x: 26.5, z: -56.8, emoji: '🛍️' },
+];
+
 export interface DigSpot {
   id: string;
   x: number;
@@ -251,6 +268,8 @@ export interface PlayTogetherState {
   shovelSwingAt: number;
   boatRiding: boolean;
   mobileControlsEnabled: boolean;
+  nearbyShopId: string | null;
+  requestedModal: 'shop' | 'fun' | null;
   giftReadyAt: number;
   activeEmote: EmoteId;
   fishingPhase: FishingPhase;
@@ -362,6 +381,8 @@ function loadInitial(): PlayTogetherState {
     shovelSwingAt: 0,
     boatRiding: false,
     mobileControlsEnabled: false,
+    nearbyShopId: null,
+    requestedModal: null,
     giftReadyAt: typeof saved.giftReadyAt === 'number' ? saved.giftReadyAt : 0,
     activeEmote: 'none',
     fishingPhase: 'idle',
@@ -1062,6 +1083,23 @@ export const playTogetherActions = {
   toggleMobileControls: () => {
     soundSystem.playClick();
     update((s) => ({ ...s, mobileControlsEnabled: !s.mobileControlsEnabled }));
+  },
+
+  setNearbyShop: (id: string | null) => {
+    if (state.nearbyShopId !== id) update({ nearbyShopId: id });
+  },
+
+  openNearbyShop: () => {
+    if (!state.nearbyShopId) return;
+    const shop = SHOP_ZONES.find((s) => s.id === state.nearbyShopId);
+    if (!shop) return;
+    soundSystem.playClick();
+    update({ requestedModal: shop.tab });
+    showToast(`${shop.emoji} Chào mừng đến với ${shop.name}!`);
+  },
+
+  clearRequestedModal: () => {
+    if (state.requestedModal !== null) update({ requestedModal: null });
   },
 };
 

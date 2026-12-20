@@ -18,7 +18,7 @@ const STALL_LANTERN_MAT = new THREE.MeshStandardMaterial({
 });
 registerDynamicEmissive(STALL_LANTERN_MAT, 0.15, 1.35);
 
-const MAX_ACTIVE_NPC_DIST_SQ = 44 * 44;
+const MAX_ACTIVE_NPC_DIST_SQ = 34 * 34;
 
 function resolveVariant(spec: NpcSpec): CharacterVariantId {
   if (spec.modelVariant) return spec.modelVariant;

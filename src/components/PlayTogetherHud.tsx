@@ -22,6 +22,7 @@ import {
   OUTFIT_CATALOG,
   PET_CATALOG,
   ROD_CATALOG,
+  SHOP_ZONES,
   TITLE_CATALOG,
   VEHICLE_CATALOG,
   playTogetherActions,
@@ -61,6 +62,13 @@ export const PlayTogetherHud: React.FC = () => {
   const [spinText, setSpinText] = useState<string | null>(null);
 
   useEffect(() => {
+    if (store.requestedModal) {
+      setActiveModal(store.requestedModal);
+      playTogetherActions.clearRequestedModal();
+    }
+  }, [store.requestedModal]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === 'f') {
@@ -78,11 +86,12 @@ export const PlayTogetherHud: React.FC = () => {
       } else if (k === 'e') {
         if (store.nearbyChestId) playTogetherActions.openNearbyChest();
         else if (store.nearbyLanternId) playTogetherActions.collectNearbyLantern();
+        else if (store.nearbyShopId) playTogetherActions.openNearbyShop();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store.nearbyChestId, store.nearbyLanternId, store.nearBoatDock, store.boatRiding]);
+  }, [store.nearbyChestId, store.nearbyLanternId, store.nearbyShopId, store.nearBoatDock, store.boatRiding]);
 
   const totalBagValue = store.fishBag.reduce((acc, item) => {
     const sp = FISH_CATALOG.find((f) => f.id === item.speciesId);
@@ -192,6 +201,23 @@ export const PlayTogetherHud: React.FC = () => {
           ⛏️ BẤM [G] ĐÀO KHO BÁU CỔ!
         </button>
       )}
+
+      {store.nearbyShopId !== null &&
+        store.fishingPhase !== 'bite' &&
+        !store.nearbyChestId &&
+        !store.nearbyLanternId &&
+        !store.nearbyDigId && (
+          <button
+            type="button"
+            onClick={playTogetherActions.openNearbyShop}
+            style={promptBtnStyle('linear-gradient(90deg, #6D28D9, #9333EA)', '#DDD6FE')}
+          >
+            {(() => {
+              const s = SHOP_ZONES.find((z) => z.id === store.nearbyShopId);
+              return s ? `${s.emoji} BẤM [E] VÀO ${s.name.toUpperCase()}!` : '🏪 BẤM [E] VÀO CỬA HÀNG!';
+            })()}
+          </button>
+        )}
 
       {store.mobileControlsEnabled && <MobileControls />}
 
