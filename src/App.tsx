@@ -20,12 +20,14 @@ import type {
 } from './types/game';
 import { TIME_PHASE_HOURS } from './types/game';
 import { GameHud } from './ui/GameHud';
+import { PlayTogetherHud } from './components/PlayTogetherHud';
 import { LoadingOverlay, SceneErrorFallback } from './ui/LoadingOverlay';
 import { MainMenu } from './ui/MainMenu';
 import { TourismMapModal } from './ui/TourismMapModal';
 import { TourismModal } from './ui/TourismModal';
 import type { NearbyInteractionTarget } from './world/components/LandmarkMarkers';
 import { PerformanceMonitor } from './world/components/PerformanceMonitor';
+import { playTogetherActions } from './systems/playTogetherStore';
 import { WorldScene } from './world/components/WorldScene';
 import { HOI_AN_LANDMARKS, getNextTourLandmark } from './world/data/hoiAnLandmarks';
 import { HOI_AN_STREET_ZONE } from './world/data/hoiAnStreetZone';
@@ -124,10 +126,12 @@ export function App() {
       const isNew = !discoveredIds.includes(lm.id);
       if (isNew) {
         setDiscoveredIds((prev) => (prev.includes(lm.id) ? prev : [...prev, lm.id]));
+        playTogetherActions.recordQuestProgress('discover', discoveredIds.length + 1);
       }
       setSelectedLandmark({ landmark: lm, isNew });
     } else if (nearbyTarget.kind === 'npc') {
       setActiveNpcChat(nearbyTarget.npc);
+      playTogetherActions.recordQuestProgress('talk');
     }
   }, [activeNpcChat, discoveredIds, nearbyTarget, selectedLandmark]);
 
@@ -282,12 +286,13 @@ export function App() {
           onStart={() => setScreenState('playing')}
         />
       ) : (
-        <GameHud
-          zoneName={activeZone.name}
-          cameraMode={cameraMode}
-          timeOfDay={timeOfDay}
-          autoCycle={autoCycle}
-          graphicsQuality={graphicsQuality}
+        <>
+          <GameHud
+            zoneName={activeZone.name}
+            cameraMode={cameraMode}
+            timeOfDay={timeOfDay}
+            autoCycle={autoCycle}
+            graphicsQuality={graphicsQuality}
           showPerfHud={showPerfHud}
           showControlsHint={showControlsHint}
           perfStats={perfStats}
@@ -313,6 +318,8 @@ export function App() {
           onToggleControlsHint={() => setShowControlsHint((prev) => !prev)}
           onExitToMenu={handleExitToMenu}
         />
+        <PlayTogetherHud />
+        </>
       )}
 
       {selectedLandmark && (

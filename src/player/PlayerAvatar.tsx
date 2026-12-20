@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { usePlayTogetherStore } from '../systems/playTogetherStore';
 import { HoiAnCharacterRig } from '../world/components/HoiAnCharacterRig';
 import type { HumanoidAnimState } from '../world/components/HoiAnCharacterRig';
 
@@ -12,11 +13,12 @@ interface PlayerAvatarProps {
 }
 
 /**
- * Nhân vật du khách 3D dùng hệ thống khớp giải phẫu mượt mà & Nón Lá Hội An.
+ * Nhân vật du khách 3D dùng hệ thống Play Together (đổi trang phục, nón lá, emote trực tiếp).
  */
 export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
   ({ visible, isMoving, speed, facingYaw }) => {
     const rootRef = useRef<THREE.Group>(null);
+    const { equippedVariant, hasHat, activeEmote } = usePlayTogetherStore();
 
     useFrame((_, delta) => {
       if (!rootRef.current || !visible) return;
@@ -27,16 +29,17 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
       rootRef.current.rotation.y += diff * Math.min(1, delta * 12);
     });
 
-    const animState: HumanoidAnimState = !isMoving ? 'idle' : speed > 5.5 ? 'run' : 'walk';
+    let animState: HumanoidAnimState = !isMoving ? 'idle' : speed > 5.5 ? 'run' : 'walk';
+    if (!isMoving && activeEmote !== 'none') {
+      animState = activeEmote === 'photo' ? 'photo' : 'pose';
+    }
 
     return (
       <group ref={rootRef} position={[0, -0.8, 0]}>
         <HoiAnCharacterRig
-          variant="tourist-backpacker"
+          variant={equippedVariant}
           animState={animState}
-          shirtColor="#1D4ED8"
-          pantsColor="#334155"
-          hasHat
+          hasHat={hasHat}
           targetHeight={1.74}
           visible={visible}
           castShadow

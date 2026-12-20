@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { GraphicsQuality, MapZoneConfig } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import { ChuaCauBridge } from './ChuaCauBridge';
+import { FishingAndPetSystem } from './FishingAndPetSystem';
 import { HoaiRiverZone } from './HoaiRiverZone';
 import { HoiAnAlleyZone } from './HoiAnAlleyZone';
 import { HoiAnHouse } from './HoiAnHouse';
@@ -84,6 +85,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       <HoiAnAlleyZone />
       <HoiAnPerimeterWalls />
       <HoiAnStreetLife />
+      <FishingAndPetSystem />
 
       {/* NPCs & Tourism Interaction Beacons */}
       <HoiAnNpcs activeChatNpcId={activeChatNpcId} npcPosRegistry={npcPosRegistry} />
