@@ -1,6 +1,8 @@
 import React, { Suspense } from 'react';
 import type { GraphicsQuality, MapZoneConfig, TimeOfDay } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
+import { ChuaCauBridge } from './ChuaCauBridge';
+import { HoaiRiverZone } from './HoaiRiverZone';
 import { HoiAnHouse } from './HoiAnHouse';
 import { HoiAnLantern } from './HoiAnLantern';
 import { HoiAnTree } from './HoiAnTree';
@@ -14,7 +16,7 @@ interface WorldSceneProps {
   onAssetError?: (error: Error) => void;
 }
 
-export const WorldScene: React.FC<WorldSceneProps> = ({
+export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
   zone,
   timeOfDay,
   graphicsQuality = 'high',
@@ -28,6 +30,10 @@ export const WorldScene: React.FC<WorldSceneProps> = ({
         streetLength={zone.streetLength}
         streetWidth={zone.streetWidth}
       />
+
+      {/* Landmarks: Chua Cau Bridge + Hoai Riverfront & Boat Dock */}
+      <ChuaCauBridge position={[0, 0, -49.5]} />
+      <HoaiRiverZone />
 
       {zone.buildings.map((building) => (
         <HoiAnHouse key={building.id} spec={building} />
@@ -58,4 +64,4 @@ export const WorldScene: React.FC<WorldSceneProps> = ({
       ))}
     </>
   );
-};
+});

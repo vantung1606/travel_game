@@ -39,6 +39,21 @@ const INTERIOR_GLOW_MAT = new THREE.MeshStandardMaterial({
 const CORD_MAT = new THREE.MeshStandardMaterial({ color: '#1F1A17', roughness: 0.9 });
 const COLLAR_MAT = new THREE.MeshStandardMaterial({ color: '#2D1B12', roughness: 0.7 });
 const TASSEL_MAT = new THREE.MeshStandardMaterial({ color: '#991B1B', roughness: 0.85 });
+const ASSEMBLY_PILLAR_MAT = new THREE.MeshStandardMaterial({
+  color: '#6E261E',
+  roughness: 0.72,
+  envMapIntensity: 0.28,
+});
+const BALCONY_VINE_LEAF_MAT = new THREE.MeshStandardMaterial({
+  color: '#3F6334',
+  roughness: 0.9,
+  envMapIntensity: 0.25,
+});
+const BALCONY_BOUGAINVILLEA_MAT = new THREE.MeshStandardMaterial({
+  color: '#C8456A',
+  roughness: 0.78,
+  envMapIntensity: 0.25,
+});
 const porchLanternMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
 function getPorchLanternMat(color: string): THREE.MeshStandardMaterial {
@@ -71,6 +86,10 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
   const warmWoodMat = getDarkWoodMaterial('warm');
   const stoneMat = getStonePlinthMaterial();
   const porchLanternMat = getPorchLanternMat(lanternColor || '#E11D48');
+  const isAssemblyHall = spec.id === 'house-l3';
+  const hasBalconyFlowers =
+    floors === 2 && Boolean(hasBalcony) && (spec.id.endsWith('1') || spec.id.endsWith('4') || spec.id.endsWith('6'));
+  const pillarMat = isAssemblyHall ? ASSEMBLY_PILLAR_MAT : woodMat;
 
   const halfH = height / 2;
   const frontZ = depth / 2;
@@ -206,8 +225,8 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
           <mesh position={[0, 0.12, 0]} material={stoneMat} castShadow receiveShadow>
             <cylinderGeometry args={[0.14, 0.17, 0.24, 10]} />
           </mesh>
-          {/* Turned Ironwood Shaft */}
-          <mesh position={[0, 1.72, 0]} material={woodMat} castShadow receiveShadow>
+          {/* Turned Ironwood Shaft (Red lacquered for Assembly Hall) */}
+          <mesh position={[0, 1.72, 0]} material={pillarMat} castShadow receiveShadow>
             <cylinderGeometry args={[0.095, 0.11, 3.0, 12]} />
           </mesh>
           {/* Top Wooden Bracket (Kẻ truyền) */}
@@ -275,6 +294,23 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         )}
       </group>
 
+      {/* 1-Story Shophouse Front Awning & Wooden Tea Bench */}
+      {floors === 1 && (
+        <group>
+          <mesh
+            position={[0, 3.32, frontZ + 0.32]}
+            rotation={[0.32, 0, 0]}
+            material={roofMat}
+            castShadow
+          >
+            <boxGeometry args={[width + 0.2, 0.08, 0.85]} />
+          </mesh>
+          <mesh position={[-width * 0.26, 0.56, frontZ - 0.35]} material={warmWoodMat} castShadow>
+            <boxGeometry args={[1.25, 0.08, 0.58]} />
+          </mesh>
+        </group>
+      )}
+
       {/* 2nd Floor Cantilevered Balcony, Exposed Joists & Louvered Shutters */}
       {floors === 2 && (
         <group position={[0, 3.55, 0]}>
@@ -308,6 +344,24 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
                   </mesh>
                 );
               })}
+
+              {/* Cascading Bougainvillea Vines on selected 2-story balconies */}
+              {hasBalconyFlowers && (
+                <group position={[width * 0.28, 0.25, 0.12]}>
+                  <mesh position={[0, 0, 0]} material={BALCONY_VINE_LEAF_MAT}>
+                    <dodecahedronGeometry args={[0.32, 0]} />
+                  </mesh>
+                  <mesh position={[-0.25, -0.18, 0.04]} material={BALCONY_VINE_LEAF_MAT}>
+                    <dodecahedronGeometry args={[0.24, 0]} />
+                  </mesh>
+                  <mesh position={[0.08, 0.14, 0.1]} material={BALCONY_BOUGAINVILLEA_MAT}>
+                    <icosahedronGeometry args={[0.18, 0]} />
+                  </mesh>
+                  <mesh position={[-0.22, -0.12, 0.12]} material={BALCONY_BOUGAINVILLEA_MAT}>
+                    <icosahedronGeometry args={[0.16, 0]} />
+                  </mesh>
+                </group>
+              )}
             </group>
           )}
 

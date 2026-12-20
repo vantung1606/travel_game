@@ -302,14 +302,13 @@ export const StreetEnvironment: React.FC<StreetEnvironmentProps> = React.memo(
           position={[sidewalkCenterOffset, 0.07, 0]}
         />
 
-        {/* Street boundary barriers at far ends */}
-        <CuboidCollider args={[14, 2.5, 0.4]} position={[0, 2.5, -streetLength / 2 - 0.5]} />
+        {/* Street boundary barrier at south end (north opens to Chua Cau & Hoai River) */}
         <CuboidCollider args={[14, 2.5, 0.4]} position={[0, 2.5, streetLength / 2 + 0.5]} />
       </RigidBody>
 
-      {/* Outer terrain base */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} material={outerGroundMat} receiveShadow>
-        <planeGeometry args={[120, 130]} />
+      {/* Outer terrain base (ends at z = -45 so Chua Cau canal & Hoai River remain visible) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 15]} material={outerGroundMat} receiveShadow>
+        <planeGeometry args={[120, 120]} />
       </mesh>
 
       {/* Cobblestone street */}
