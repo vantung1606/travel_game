@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import {
   createLeafClusterMaterial,
+  createVineStemMaterial,
   getDarkWoodMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
@@ -54,35 +55,51 @@ const STALL_GLOW_LANTERN_MAT = new THREE.MeshStandardMaterial({
 });
 registerDynamicEmissive(STALL_GLOW_LANTERN_MAT, 0.18, 1.15);
 
+const vineStemGeo = new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.35, 0),
+    new THREE.Vector3(0.06, 1.15, 0.09),
+    new THREE.Vector3(-0.04, 2.05, -0.07),
+    new THREE.Vector3(0.05, 2.95, 0.06),
+    new THREE.Vector3(0.0, 3.5, 0.0),
+  ]),
+  14,
+  0.036,
+  6,
+  false,
+);
+
 /**
- * Giàn hoa giấy rủ tự nhiên dọc các cột/mái hiên nhà cổ (chỉ tốn 2 Draw Calls bằng InstancedMesh).
+ * Giàn hoa giấy rủ tự nhiên dọc các cột/mái hiên nhà cổ (chậu gốm + thân dây leo + tán hoa rủ rực rỡ, chỉ 4 Draw Calls).
  */
 function InstancedBougainvilleaTrellises() {
+  const potRef = useRef<THREE.InstancedMesh>(null);
+  const vineRef = useRef<THREE.InstancedMesh>(null);
   const leafRef = useRef<THREE.InstancedMesh>(null);
   const flowerRef = useRef<THREE.InstancedMesh>(null);
 
   const spots = useMemo(
     () => [
-      { x: -4.95, y: 3.35, z: 27.5 },
-      { x: 4.95, y: 3.35, z: 27.0 },
-      { x: -4.95, y: 3.35, z: 24.2 },
-      { x: 4.95, y: 3.35, z: 23.8 },
-      { x: -4.95, y: 3.35, z: 14.0 },
-      { x: 4.95, y: 3.35, z: 13.5 },
-      { x: -4.95, y: 3.35, z: 3.2 },
-      { x: 4.95, y: 3.35, z: 2.8 },
-      { x: -4.95, y: 3.35, z: -4.5 },
-      { x: 4.95, y: 3.35, z: -5.2 },
-      { x: -4.95, y: 3.35, z: -15.5 },
-      { x: 4.95, y: 3.35, z: -16.0 },
-      { x: -4.95, y: 3.35, z: -25.0 },
-      { x: 4.95, y: 3.35, z: -25.8 },
+      { x: -4.95, y: 3.42, z: 27.5 },
+      { x: 4.95, y: 3.42, z: 27.0 },
+      { x: -4.95, y: 3.42, z: 24.2 },
+      { x: 4.95, y: 3.42, z: 23.8 },
+      { x: -4.95, y: 3.42, z: 14.0 },
+      { x: 4.95, y: 3.42, z: 13.5 },
+      { x: -4.95, y: 3.42, z: 3.2 },
+      { x: 4.95, y: 3.42, z: 2.8 },
+      { x: -4.95, y: 3.42, z: -4.5 },
+      { x: 4.95, y: 3.42, z: -5.2 },
+      { x: -4.95, y: 3.42, z: -15.5 },
+      { x: 4.95, y: 3.42, z: -16.0 },
+      { x: -4.95, y: 3.42, z: -25.0 },
+      { x: 4.95, y: 3.42, z: -25.8 },
     ],
     [],
   );
 
-  const leavesPerSpot = 14;
-  const flowersPerSpot = 16;
+  const leavesPerSpot = 24;
+  const flowersPerSpot = 32;
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
@@ -91,50 +108,106 @@ function InstancedBougainvilleaTrellises() {
 
     spots.forEach((sp, sIdx) => {
       const inward = sp.x < 0 ? 1 : -1;
+
+      // Terracotta pot & climbing vine stem at pillar base
+      dummy.position.set(sp.x + inward * 0.08, 0.22, sp.z);
+      dummy.rotation.set(0, sIdx * 0.7, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      potRef.current?.setMatrixAt(sIdx, dummy.matrix);
+
+      dummy.position.set(sp.x + inward * 0.08, 0, sp.z);
+      dummy.rotation.set(0, sIdx * 1.1, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      vineRef.current?.setMatrixAt(sIdx, dummy.matrix);
+
+      // Dense overlapping leaves along upper eave arch + lower climbing vine
       for (let i = 0; i < leavesPerSpot; i++) {
-        const drop = (i / leavesPerSpot) * 1.45;
-        const spreadZ = Math.sin(i * 1.7 + sIdx) * 0.45;
-        const spreadX = inward * (0.05 + Math.cos(i * 1.3) * 0.14);
-        dummy.position.set(sp.x + spreadX, sp.y - drop, sp.z + spreadZ);
-        dummy.rotation.set(i * 0.6, i * 1.1, i * 0.4);
-        dummy.scale.set(0.22, 0.14, 0.08);
+        const isUpperArch = i < 16;
+        if (isUpperArch) {
+          const t = i / 15;
+          const archZ = (t - 0.5) * 1.35;
+          const archDrop = Math.abs(t - 0.5) * 0.55 + (i % 3) * 0.28;
+          const spreadX = inward * (0.08 + Math.sin(i * 1.4 + sIdx) * 0.16);
+          dummy.position.set(sp.x + spreadX, sp.y - archDrop, sp.z + archZ);
+          dummy.scale.set(0.72, 0.68, 1);
+        } else {
+          const k = i - 16;
+          const climbY = 0.72 + (k / 7) * 1.65;
+          const spreadZ = Math.sin(k * 1.6 + sIdx) * 0.24;
+          const spreadX = inward * (0.1 + Math.cos(k * 1.2) * 0.12);
+          dummy.position.set(sp.x + spreadX, climbY, sp.z + spreadZ);
+          dummy.scale.set(0.56, 0.54, 1);
+        }
+        dummy.rotation.set((i % 5) * 0.35 - 0.4, i * 1.15 + (i % 2) * 1.57, (i % 3) * 0.3);
         dummy.updateMatrix();
         leafRef.current?.setMatrixAt(lIdx++, dummy.matrix);
       }
+
+      // Lush cascading bougainvillea blossoms along eave & vine
       for (let j = 0; j < flowersPerSpot; j++) {
-        const drop = (j / flowersPerSpot) * 1.55;
-        const spreadZ = Math.cos(j * 1.9 + sIdx) * 0.48;
-        const spreadX = inward * (0.08 + Math.sin(j * 1.5) * 0.16);
-        dummy.position.set(sp.x + spreadX, sp.y - drop, sp.z + spreadZ);
-        dummy.rotation.set(j * 0.8, j * 1.4, j * 0.5);
-        dummy.scale.set(0.14, 0.1, 0.07);
+        const isUpperCrown = j < 22;
+        if (isUpperCrown) {
+          const t = j / 21;
+          const archZ = (t - 0.5) * 1.48 + Math.sin(j * 2.1) * 0.12;
+          const archDrop = Math.pow(Math.abs(t - 0.5) * 1.4, 1.3) * 0.75 + (j % 4) * 0.26;
+          const spreadX = inward * (0.14 + Math.cos(j * 1.5 + sIdx) * 0.18);
+          dummy.position.set(sp.x + spreadX, sp.y + 0.08 - archDrop, sp.z + archZ);
+          dummy.scale.set(0.7, 0.68, 1);
+        } else {
+          const k = j - 22;
+          const climbY = 0.85 + (k / 9) * 1.75;
+          const spreadZ = Math.cos(k * 1.7 + sIdx) * 0.26;
+          const spreadX = inward * (0.12 + Math.sin(k * 1.3) * 0.14);
+          dummy.position.set(sp.x + spreadX, climbY, sp.z + spreadZ);
+          dummy.scale.set(0.54, 0.52, 1);
+        }
+        dummy.rotation.set((j % 4) * 0.32 - 0.3, j * 1.35 + (j % 2) * 1.57, (j % 5) * 0.25);
         dummy.updateMatrix();
         flowerRef.current?.setMatrixAt(fIdx++, dummy.matrix);
       }
     });
 
+    if (potRef.current) potRef.current.instanceMatrix.needsUpdate = true;
+    if (vineRef.current) vineRef.current.instanceMatrix.needsUpdate = true;
     if (leafRef.current) leafRef.current.instanceMatrix.needsUpdate = true;
     if (flowerRef.current) flowerRef.current.instanceMatrix.needsUpdate = true;
   }, [spots]);
 
-  const leafMat = createLeafClusterMaterial(false);
-  const flowerMat = createLeafClusterMaterial(true);
+  const vineMat = useMemo(() => createVineStemMaterial(), []);
+  const leafMat = useMemo(() => createLeafClusterMaterial(false), []);
+  const flowerMat = useMemo(() => createLeafClusterMaterial(true), []);
 
   return (
     <group name="hoi-an-bougainvillea-trellises">
+      <instancedMesh
+        ref={potRef}
+        args={[undefined, undefined, spots.length]}
+        material={POTTERY_MAT}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[0.24, 0.17, 0.44, 10]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={vineRef}
+        args={[vineStemGeo, vineMat, spots.length]}
+        castShadow
+      />
       <instancedMesh
         ref={leafRef}
         args={[undefined, undefined, spots.length * leavesPerSpot]}
         material={leafMat}
       >
-        <planeGeometry args={[2.1, 2.1]} />
+        <planeGeometry args={[1, 1]} />
       </instancedMesh>
       <instancedMesh
         ref={flowerRef}
         args={[undefined, undefined, spots.length * flowersPerSpot]}
         material={flowerMat}
       >
-        <planeGeometry args={[2.0, 2.0]} />
+        <planeGeometry args={[1, 1]} />
       </instancedMesh>
     </group>
   );

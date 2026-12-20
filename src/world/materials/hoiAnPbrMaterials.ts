@@ -656,8 +656,23 @@ function drawBougainvilleaBlossom(
   ctx.restore();
 }
 
+export function createVineStemMaterial(): THREE.MeshStandardMaterial {
+  const key = 'foliage:vine-stem-v1';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: '#4B3826',
+    roughness: 0.92,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+  materialCache.set(key, mat);
+  return mat;
+}
+
 export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardMaterial {
-  const key = isFlower ? 'foliage:bougainvillea-alpha-v2' : 'foliage:leaf-alpha-v2';
+  const key = isFlower ? 'foliage:bougainvillea-alpha-v3' : 'foliage:leaf-alpha-v3';
   const cached = materialCache.get(key);
   if (cached) return cached;
 
@@ -665,45 +680,42 @@ export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardM
   const [canvas, ctx] = createCanvas(size);
   ctx.clearRect(0, 0, size, size);
 
-  // Fine woody twigs radiating from center
-  ctx.strokeStyle = '#4B3624';
-  ctx.lineWidth = 3;
-  for (let b = 0; b < 7; b++) {
-    const a = (b / 7) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(size / 2, size / 2);
-    ctx.lineTo(size / 2 + Math.cos(a) * 165, size / 2 + Math.sin(a) * 165);
-    ctx.stroke();
-  }
-
-  // Detailed pointed leaves with veins
-  const leafCount = isFlower ? 42 : 68;
+  // Dense overlapping pointed leaves with veins (no dark radial spokes)
+  const leafCount = isFlower ? 64 : 118;
   for (let i = 0; i < leafCount; i++) {
-    const angle = (i / leafCount) * Math.PI * 2 + Math.random() * 0.45;
-    const dist = 20 + Math.random() * 145;
+    const angle = (i / leafCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+    // Concentric bias so center is full and outer edge is organic
+    const rNorm = Math.pow(Math.random(), 0.65);
+    const dist = rNorm * 185;
     const x = size / 2 + Math.cos(angle) * dist;
     const y = size / 2 + Math.sin(angle) * dist;
-    const len = 38 + Math.random() * 26;
-    const wid = 13 + Math.random() * 8;
+    const len = 44 + Math.random() * 32;
+    const wid = 16 + Math.random() * 10;
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle + (Math.random() - 0.5) * 0.7);
-    const bases = ['#2D5224', '#39632D', '#437336'];
-    const tips = ['#548A42', '#649B4E', '#4A7D3B'];
+    ctx.rotate(angle + (Math.random() - 0.5) * 0.85);
+    const bases = ['#25481E', '#2F5826', '#3A692E', '#447835'];
+    const tips = ['#4B823B', '#5C9647', '#6BA453', '#4F8740'];
     drawPointedLeaf(ctx, len, wid, bases[i % bases.length], tips[i % tips.length]);
     ctx.restore();
   }
 
-  // Detailed 3-petal bougainvillea blossoms
+  // Lush overlapping 3-petal bougainvillea blossoms
   if (isFlower) {
-    for (let f = 0; f < 34; f++) {
-      const angle = (f / 34) * Math.PI * 2 + Math.random() * 0.5;
-      const dist = 24 + Math.random() * 155;
+    const palettes: [string, string, string][] = [
+      ['#D83B72', '#F472B6', '#BE295C'],
+      ['#E11D64', '#FB7185', '#C0265E'],
+      ['#C82D69', '#EC5E90', '#A81D52'],
+    ];
+    for (let f = 0; f < 72; f++) {
+      const angle = (f / 72) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+      const rNorm = Math.pow(Math.random(), 0.65);
+      const dist = rNorm * 190;
       const x = size / 2 + Math.cos(angle) * dist;
       const y = size / 2 + Math.sin(angle) * dist;
-      const sc = 0.85 + Math.random() * 0.5;
-      drawBougainvilleaBlossom(ctx, x, y, sc, ['#D83B72', '#EC5E90', '#BE295C']);
+      const sc = 0.95 + Math.random() * 0.65;
+      drawBougainvilleaBlossom(ctx, x, y, sc, palettes[f % palettes.length]);
     }
   }
 
@@ -713,9 +725,9 @@ export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardM
 
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
-    alphaTest: 0.38,
+    alphaTest: 0.36,
     side: THREE.DoubleSide,
-    roughness: 0.84,
+    roughness: 0.82,
     metalness: 0.0,
     envMapIntensity: 0.25,
   });
