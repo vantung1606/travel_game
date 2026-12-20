@@ -39,12 +39,12 @@ function getSilkMaterial(color: string): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: 0.5,
-    roughness: 0.65,
+    emissiveIntensity: 0.45,
+    roughness: 0.62,
     metalness: 0.02,
     envMapIntensity: 0.22,
   });
-  registerDynamicEmissive(mat, 0.22, 1.35);
+  registerDynamicEmissive(mat, 0.2, 0.98);
   silkMaterialCache.set(color, mat);
   return mat;
 }

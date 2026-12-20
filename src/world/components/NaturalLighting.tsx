@@ -17,8 +17,9 @@ interface NaturalLightingProps {
 }
 
 const STREET_POINT_LIGHT_POSITIONS: Array<[number, number, number]> = [
-  [0, 4.1, 16],
-  [0, 4.1, -12],
+  [0, 3.8, 22],
+  [0, 3.8, 4],
+  [0, 3.8, -16],
   [0, 3.2, -49.5], // Chùa Cầu warm glow at night
 ];
 
@@ -114,7 +115,7 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
         shadow-normalBias={0.025}
       />
 
-      {/* Fixed 3 warm street pointLights whose intensity scales smoothly at night (no shader recompile) */}
+      {/* Fixed 4 warm street pointLights whose intensity scales smoothly at night (no shader recompile) */}
       {STREET_POINT_LIGHT_POSITIONS.map((pos, idx) => (
         <pointLight
           key={`street-pl-${idx}`}
@@ -122,10 +123,10 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
             pointLightRefs.current[idx] = el;
           }}
           position={pos}
-          color="#FFD099"
+          color="#FFE2B5"
           intensity={initial.pointLightIntensity}
-          distance={20}
-          decay={1.7}
+          distance={24}
+          decay={1.65}
         />
       ))}
 

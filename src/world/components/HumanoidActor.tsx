@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -17,34 +17,8 @@ export interface HumanoidActorProps {
   castShadow?: boolean;
 }
 
-const ANIM_SOURCE_URL = '/models/characters/Xbot.glb';
-useGLTF.preload(ANIM_SOURCE_URL);
 useGLTF.preload('/models/characters/readyplayer.me.glb');
 useGLTF.preload('/models/characters/Michelle.glb');
-
-const mixamoClipCache = new Map<HumanoidAnimState, THREE.AnimationClip>();
-
-function getMixamoClip(
-  sourceClips: THREE.AnimationClip[],
-  clipName: HumanoidAnimState,
-): THREE.AnimationClip | null {
-  const cached = mixamoClipCache.get(clipName);
-  if (cached) return cached;
-
-  const found =
-    sourceClips.find((c) => c.name.toLowerCase() === clipName) ??
-    sourceClips.find((c) => c.name.toLowerCase().includes(clipName)) ??
-    sourceClips[0];
-  if (!found) return null;
-
-  const cloned = found.clone();
-  cloned.tracks = cloned.tracks
-    .filter((track) => track.name.endsWith('.quaternion') && !track.name.includes('Hips.quaternion'))
-    .map((track) => track.clone());
-
-  mixamoClipCache.set(clipName, cloned);
-  return cloned;
-}
 
 let sharedNonLaGeo: THREE.LatheGeometry | null = null;
 function getNonLaGeometry(): THREE.LatheGeometry {
@@ -70,26 +44,41 @@ const NON_LA_MAT = new THREE.MeshStandardMaterial({
   envMapIntensity: 0.25,
 });
 
-interface RpmBoneRefs {
-  leftArm?: THREE.Object3D;
-  rightArm?: THREE.Object3D;
-  leftForeArm?: THREE.Object3D;
-  rightForeArm?: THREE.Object3D;
-  leftUpLeg?: THREE.Object3D;
-  rightUpLeg?: THREE.Object3D;
-  leftLeg?: THREE.Object3D;
-  rightLeg?: THREE.Object3D;
-  spine?: THREE.Object3D;
-  head?: THREE.Object3D;
-  baseLeftArmX: number;
-  baseRightArmX: number;
+interface BoneBinding {
+  node: THREE.Object3D;
+  baseQuat: THREE.Quaternion;
 }
+
+interface RigProfile {
+  isMichelle: boolean;
+  leftArm?: BoneBinding;
+  rightArm?: BoneBinding;
+  leftForeArm?: BoneBinding;
+  rightForeArm?: BoneBinding;
+  leftUpLeg?: BoneBinding;
+  rightUpLeg?: BoneBinding;
+  leftLeg?: BoneBinding;
+  rightLeg?: BoneBinding;
+  head?: BoneBinding;
+}
+
+function findBone(root: THREE.Object3D, names: string[]): BoneBinding | undefined {
+  for (const name of names) {
+    const node = root.getObjectByName(name);
+    if (node) {
+      return { node, baseQuat: node.quaternion.clone() };
+    }
+  }
+  return undefined;
+}
+
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 export const HumanoidActor: React.FC<HumanoidActorProps> = React.memo(
   ({
     modelUrl,
     animState,
-    stripMixamoPrefix = false,
     tintHex,
     hasConicalHat = false,
     targetHeight = 1.72,
@@ -97,10 +86,14 @@ export const HumanoidActor: React.FC<HumanoidActorProps> = React.memo(
     castShadow = true,
   }) => {
     const gltf = useGLTF(modelUrl);
-    const animGltf = useGLTF(ANIM_SOURCE_URL);
-    const isRpm = stripMixamoPrefix || modelUrl.includes('readyplayer.me');
+    const isMichelle = modelUrl.includes('Michelle');
 
-    const { sceneClone, normalizedScale, groundOffsetY, rpmBones } = useMemo(() => {
+    // Reusable temp objects to keep useFrame allocation-free
+    const tempQuat = useRef(new THREE.Quaternion());
+    const swingQuat = useRef(new THREE.Quaternion());
+    const targetQuat = useRef(new THREE.Quaternion());
+
+    const { sceneClone, normalizedScale, groundOffsetY, rig } = useMemo(() => {
       const cloned = cloneSkeleton(gltf.scene);
       cloned.updateMatrixWorld(true);
 
@@ -126,7 +119,7 @@ export const HumanoidActor: React.FC<HumanoidActorProps> = React.memo(
               nameLower.includes('ch03')
             ) {
               const matClone = (mesh.material as THREE.MeshStandardMaterial).clone();
-              matClone.color.lerp(new THREE.Color(tintHex), 0.48);
+              matClone.color.lerp(new THREE.Color(tintHex), 0.45);
               matClone.roughness = Math.max(matClone.roughness, 0.72);
               mesh.material = matClone;
             }
@@ -134,127 +127,90 @@ export const HumanoidActor: React.FC<HumanoidActorProps> = React.memo(
         }
       });
 
-      const leftArm = cloned.getObjectByName('LeftArm');
-      const rightArm = cloned.getObjectByName('RightArm');
-      const bones: RpmBoneRefs = {
-        leftArm,
-        rightArm,
-        leftForeArm: cloned.getObjectByName('LeftForeArm'),
-        rightForeArm: cloned.getObjectByName('RightForeArm'),
-        leftUpLeg: cloned.getObjectByName('LeftUpLeg'),
-        rightUpLeg: cloned.getObjectByName('RightUpLeg'),
-        leftLeg: cloned.getObjectByName('LeftLeg'),
-        rightLeg: cloned.getObjectByName('RightLeg'),
-        spine: cloned.getObjectByName('Spine1') ?? cloned.getObjectByName('Spine'),
-        head: cloned.getObjectByName('Head'),
-        baseLeftArmX: leftArm ? leftArm.rotation.x : 0,
-        baseRightArmX: rightArm ? rightArm.rotation.x : 0,
+      const profile: RigProfile = {
+        isMichelle,
+        leftArm: findBone(cloned, ['LeftArm', 'mixamorigLeftArm', 'mixamorig:LeftArm']),
+        rightArm: findBone(cloned, ['RightArm', 'mixamorigRightArm', 'mixamorig:RightArm']),
+        leftForeArm: findBone(cloned, ['LeftForeArm', 'mixamorigLeftForeArm', 'mixamorig:LeftForeArm']),
+        rightForeArm: findBone(cloned, ['RightForeArm', 'mixamorigRightForeArm', 'mixamorig:RightForeArm']),
+        leftUpLeg: findBone(cloned, ['LeftUpLeg', 'mixamorigLeftUpLeg', 'mixamorig:LeftUpLeg']),
+        rightUpLeg: findBone(cloned, ['RightUpLeg', 'mixamorigRightUpLeg', 'mixamorig:RightUpLeg']),
+        leftLeg: findBone(cloned, ['LeftLeg', 'mixamorigLeftLeg', 'mixamorig:LeftLeg']),
+        rightLeg: findBone(cloned, ['RightLeg', 'mixamorigRightLeg', 'mixamorig:RightLeg']),
+        head: findBone(cloned, ['Head', 'mixamorigHead', 'mixamorig:Head']),
       };
 
       // Attach Vietnamese Conical Hat directly onto Head bone
-      if (hasConicalHat) {
-        const headBone =
-          cloned.getObjectByName('Head') ??
-          cloned.getObjectByName('mixamorigHead') ??
-          cloned.getObjectByName('mixamorig:Head');
-        if (headBone) {
-          const hatMesh = new THREE.Mesh(getNonLaGeometry(), NON_LA_MAT);
-          const invScale = 1 / scale;
-          hatMesh.scale.setScalar(invScale);
-          hatMesh.position.set(0, 0.14 * invScale, 0.015 * invScale);
-          hatMesh.castShadow = castShadow;
-          headBone.add(hatMesh);
-        }
+      if (hasConicalHat && profile.head) {
+        const hatMesh = new THREE.Mesh(getNonLaGeometry(), NON_LA_MAT);
+        const invScale = 1 / scale;
+        hatMesh.scale.setScalar(invScale);
+        hatMesh.position.set(0, 0.14 * invScale, 0.015 * invScale);
+        hatMesh.castShadow = castShadow;
+        profile.head.node.add(hatMesh);
       }
 
-      return { sceneClone: cloned, normalizedScale: scale, groundOffsetY: offsetY, rpmBones: bones };
-    }, [gltf.scene, targetHeight, castShadow, tintHex, hasConicalHat]);
-
-    const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-    const activeActionRef = useRef<THREE.AnimationAction | null>(null);
-    const actionsMapRef = useRef<Partial<Record<HumanoidAnimState, THREE.AnimationAction>>>({});
-
-    useEffect(() => {
-      if (isRpm) return;
-      const mixer = new THREE.AnimationMixer(sceneClone);
-      mixerRef.current = mixer;
-      actionsMapRef.current = {};
-
-      const states: HumanoidAnimState[] = ['idle', 'walk', 'run', 'agree'];
-      for (const st of states) {
-        const clip = getMixamoClip(animGltf.animations, st);
-        if (clip) {
-          actionsMapRef.current[st] = mixer.clipAction(clip);
-        }
-      }
-
-      const initialAction = actionsMapRef.current[animState] ?? actionsMapRef.current.idle;
-      if (initialAction) {
-        initialAction.reset().play();
-        activeActionRef.current = initialAction;
-      }
-
-      return () => {
-        mixer.stopAllAction();
-        mixer.uncacheRoot(sceneClone);
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sceneClone, animGltf.animations, isRpm]);
-
-    useEffect(() => {
-      if (isRpm) return;
-      const nextAction = actionsMapRef.current[animState] ?? actionsMapRef.current.idle;
-      const prevAction = activeActionRef.current;
-      if (!nextAction || nextAction === prevAction) return;
-
-      nextAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.22).play();
-      prevAction?.fadeOut(0.22);
-      activeActionRef.current = nextAction;
-    }, [animState, isRpm]);
+      return { sceneClone: cloned, normalizedScale: scale, groundOffsetY: offsetY, rig: profile };
+    }, [gltf.scene, isMichelle, targetHeight, castShadow, tintHex, hasConicalHat]);
 
     useFrame(({ clock }, delta) => {
       if (!visible) return;
-      if (!isRpm) {
-        mixerRef.current?.update(Math.min(delta, 0.05));
-        return;
-      }
 
-      // Clean skeletal procedural pose & locomotion for RPM rigs (avoids Mixamo Z-up Hips flip)
       const t = clock.getElapsedTime();
+      const lerpAlpha = Math.min(1, delta * 12);
       const isMoving = animState === 'walk' || animState === 'run';
-      const freq = animState === 'run' ? 9.5 : 6.2;
-      const amp = animState === 'run' ? 0.55 : animState === 'walk' ? 0.36 : 0;
+      const freq = animState === 'run' ? 9.5 : 6.0;
+      const amp = animState === 'run' ? 0.52 : animState === 'walk' ? 0.34 : 0;
       const swing = isMoving ? Math.sin(t * freq) * amp : 0;
-      const breathe = Math.sin(t * 2.1) * 0.02;
+      const breathe = Math.sin(t * 2.0) * 0.02;
 
-      if (rpmBones.leftArm) {
-        const targetX = rpmBones.baseLeftArmX + 0.36 - swing * 0.65 + breathe;
-        rpmBones.leftArm.rotation.x = THREE.MathUtils.lerp(rpmBones.leftArm.rotation.x, targetX, 0.2);
-      }
-      if (rpmBones.rightArm) {
-        const greetX = animState === 'agree' ? rpmBones.baseRightArmX - 0.9 + Math.sin(t * 5) * 0.2 : rpmBones.baseRightArmX + 0.36 + swing * 0.65 + breathe;
-        rpmBones.rightArm.rotation.x = THREE.MathUtils.lerp(rpmBones.rightArm.rotation.x, greetX, 0.2);
-      }
-      if (rpmBones.leftForeArm) {
-        rpmBones.leftForeArm.rotation.x = -0.22 - Math.max(0, -swing) * 0.35;
-      }
-      if (rpmBones.rightForeArm) {
-        rpmBones.rightForeArm.rotation.x = -0.22 - Math.max(0, swing) * 0.35;
-      }
-      if (rpmBones.leftUpLeg) {
-        rpmBones.leftUpLeg.rotation.x = THREE.MathUtils.lerp(rpmBones.leftUpLeg.rotation.x, swing, 0.22);
-      }
-      if (rpmBones.rightUpLeg) {
-        rpmBones.rightUpLeg.rotation.x = THREE.MathUtils.lerp(rpmBones.rightUpLeg.rotation.x, -swing, 0.22);
-      }
-      if (rpmBones.leftLeg) {
-        rpmBones.leftLeg.rotation.x = isMoving ? Math.max(0, -swing) * 0.7 : 0.04;
-      }
-      if (rpmBones.rightLeg) {
-        rpmBones.rightLeg.rotation.x = isMoving ? Math.max(0, swing) * 0.7 : 0.04;
-      }
-      if (rpmBones.head) {
-        rpmBones.head.rotation.x = animState === 'agree' ? Math.sin(t * 4) * 0.14 : breathe;
+      const applyRelative = (
+        binding: BoneBinding | undefined,
+        axis1: THREE.Vector3,
+        angle1: number,
+        axis2?: THREE.Vector3,
+        angle2 = 0,
+      ) => {
+        if (!binding) return;
+        tempQuat.current.setFromAxisAngle(axis1, angle1);
+        targetQuat.current.copy(binding.baseQuat).multiply(tempQuat.current);
+        if (axis2 && angle2 !== 0) {
+          swingQuat.current.setFromAxisAngle(axis2, angle2);
+          targetQuat.current.multiply(swingQuat.current);
+        }
+        binding.node.quaternion.slerp(targetQuat.current, lerpAlpha);
+      };
+
+      if (rig.isMichelle) {
+        // Michelle.glb rest pose is T-pose: lower arms around local Z (+/-1.28 rad), keep Spine/Hips untouched
+        applyRelative(rig.leftArm, Z_AXIS, 1.28, X_AXIS, -swing * 0.65 + breathe);
+        const rightSwing =
+          animState === 'agree'
+            ? -0.85 + Math.sin(t * 4.5) * 0.18
+            : swing * 0.65 + breathe;
+        applyRelative(rig.rightArm, Z_AXIS, -1.28, X_AXIS, rightSwing);
+        applyRelative(rig.leftForeArm, X_AXIS, -0.18 - Math.max(0, -swing) * 0.3);
+        applyRelative(rig.rightForeArm, X_AXIS, -0.18 - Math.max(0, swing) * 0.3);
+        applyRelative(rig.leftUpLeg, X_AXIS, swing);
+        applyRelative(rig.rightUpLeg, X_AXIS, -swing);
+        applyRelative(rig.leftLeg, X_AXIS, isMoving ? Math.max(0, -swing) * 0.6 : 0.03);
+        applyRelative(rig.rightLeg, X_AXIS, isMoving ? Math.max(0, swing) * 0.6 : 0.03);
+        applyRelative(rig.head, X_AXIS, animState === 'agree' ? Math.sin(t * 3.8) * 0.12 : breathe);
+      } else {
+        // readyplayer.me.glb rest pose is A-pose: lower arms +0.36 rad around X
+        applyRelative(rig.leftArm, X_AXIS, 0.36 - swing * 0.65 + breathe);
+        const rightGreet =
+          animState === 'agree'
+            ? -0.9 + Math.sin(t * 4.5) * 0.2
+            : 0.36 + swing * 0.65 + breathe;
+        applyRelative(rig.rightArm, X_AXIS, rightGreet);
+        applyRelative(rig.leftForeArm, X_AXIS, -0.22 - Math.max(0, -swing) * 0.32);
+        applyRelative(rig.rightForeArm, X_AXIS, -0.22 - Math.max(0, swing) * 0.32);
+        applyRelative(rig.leftUpLeg, X_AXIS, swing);
+        applyRelative(rig.rightUpLeg, X_AXIS, -swing);
+        applyRelative(rig.leftLeg, X_AXIS, isMoving ? Math.max(0, -swing) * 0.65 : 0.04);
+        applyRelative(rig.rightLeg, X_AXIS, isMoving ? Math.max(0, swing) * 0.65 : 0.04);
+        applyRelative(rig.head, X_AXIS, animState === 'agree' ? Math.sin(t * 3.8) * 0.12 : breathe);
       }
     });
 

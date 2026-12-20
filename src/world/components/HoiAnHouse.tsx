@@ -471,7 +471,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         </group>
       )}
 
-      {/* Pitched Roof Base Deck (Always visible at all LOD distances) */}
+      {/* Pitched Roof Base Deck & Stepped Hoi An Gable Parapets (Tường thu hồi giật cấp) */}
       <group position={[0, height + 0.2, 0]}>
         <mesh
           position={[0, roofHeight / 2, slopeRun / 2]}
@@ -491,6 +491,21 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         >
           <boxGeometry args={[roofWidth, 0.12, slopeLen]} />
         </mesh>
+
+        {/* Stepped Hoi An Side Gable Walls (Bờ tường hồi giật cấp đặc trưng phố cổ) */}
+        {[-width / 2 + 0.08, width / 2 - 0.08].map((gx, idx) => (
+          <group key={`gable-wall-${idx}`} position={[gx, 0, 0]}>
+            <mesh position={[0, roofHeight * 0.42, 0]} material={wallMat} receiveShadow>
+              <boxGeometry args={[0.24, roofHeight * 0.85, depth + 0.35]} />
+            </mesh>
+            <mesh position={[0, roofHeight * 0.92, 0]} material={wallMat}>
+              <boxGeometry args={[0.26, roofHeight * 0.35, depth * 0.56]} />
+            </mesh>
+            <mesh position={[0, roofHeight * 1.14, 0]} material={stoneMat}>
+              <boxGeometry args={[0.3, 0.12, depth * 0.58]} />
+            </mesh>
+          </group>
+        ))}
 
         {/* Ornate Stepped Ridge Beam (Bờ nóc) + End Finials */}
         <mesh position={[0, roofHeight + 0.06, 0]} material={roofMat} castShadow>
