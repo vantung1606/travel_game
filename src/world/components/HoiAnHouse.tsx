@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Text } from '@react-three/drei';
+import { Detailed, Text } from '@react-three/drei';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { BuildingSpec } from '../../types/game';
@@ -14,21 +14,63 @@ interface HoiAnHouseProps {
   spec: BuildingSpec;
 }
 
+let sharedRoofTileGeo: THREE.CylinderGeometry | null = null;
+function getSharedRoofTileGeo(): THREE.CylinderGeometry {
+  if (!sharedRoofTileGeo) {
+    sharedRoofTileGeo = new THREE.CylinderGeometry(0.11, 0.125, 0.42, 6, 1, false, 0, Math.PI);
+    sharedRoofTileGeo.rotateX(Math.PI / 2);
+  }
+  return sharedRoofTileGeo;
+}
+
+const SIGNBOARD_INNER_MAT = new THREE.MeshStandardMaterial({
+  color: '#2D1910',
+  roughness: 0.68,
+  envMapIntensity: 0.25,
+});
+
+const INTERIOR_GLOW_MAT = new THREE.MeshStandardMaterial({
+  color: '#24160E',
+  emissive: '#D97706',
+  emissiveIntensity: 0.32,
+  roughness: 0.85,
+});
+
+const CORD_MAT = new THREE.MeshStandardMaterial({ color: '#1F1A17', roughness: 0.9 });
+const COLLAR_MAT = new THREE.MeshStandardMaterial({ color: '#2D1B12', roughness: 0.7 });
+const TASSEL_MAT = new THREE.MeshStandardMaterial({ color: '#991B1B', roughness: 0.85 });
+const porchLanternMatCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function getPorchLanternMat(color: string): THREE.MeshStandardMaterial {
+  const cached = porchLanternMatCache.get(color);
+  if (cached) return cached;
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.92,
+    roughness: 0.5,
+    envMapIntensity: 0.2,
+  });
+  porchLanternMatCache.set(color, mat);
+  return mat;
+}
+
 /**
- * Kiến trúc nhà cổ Hội An nhiều lớp:
- * - Nền đá xanh bậc thềm, hiên nhà thụt sâu (veranda arcade)
+ * Kiến trúc nhà cổ Hội An nhiều lớp (đã tối ưu LOD + Shared Material + Shadow Pruning):
+ * - Nền đá xanh bậc tam cấp, hiên nhà thụt sâu (veranda arcade)
  * - Cột gỗ lim tròn đặt trên chân tảng đá đẽo
  * - Cửa bức bàn khung gỗ chạm khắc + cửa sổ lá sách tầng 2 + lan can con tiện
  * - Mái ngói âm dương có hệ xà gồ rui mè + hàng trăm viên ngói 3D tối ưu qua InstancedMesh
  */
-export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
+export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
   const { width, depth, height, floors, wallTint, roofTint, hasBalcony, lanternColor, signText } = spec;
 
   const wallMat = useMemo(() => getHoiAnWallMaterial(wallTint || '#CFA04E'), [wallTint]);
   const roofMat = useMemo(() => getYinYangRoofMaterial(roofTint || '#733B2B'), [roofTint]);
-  const woodMat = useMemo(() => getDarkWoodMaterial('dark'), []);
-  const warmWoodMat = useMemo(() => getDarkWoodMaterial('warm'), []);
-  const stoneMat = useMemo(() => getStonePlinthMaterial(), []);
+  const woodMat = getDarkWoodMaterial('dark');
+  const warmWoodMat = getDarkWoodMaterial('warm');
+  const stoneMat = getStonePlinthMaterial();
+  const porchLanternMat = getPorchLanternMat(lanternColor || '#E11D48');
 
   const halfH = height / 2;
   const frontZ = depth / 2;
@@ -43,13 +85,9 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
   const slopeLen = slopeRun / Math.cos(roofPitch);
   const roofWidth = width + 0.65;
 
-  // Instanced 3D Yin-Yang Roof Tiles (renders ~200 3D curved tiles in 1 draw call)
+  // Instanced 3D Yin-Yang Roof Tiles (renders ~180 3D curved tiles in 1 draw call)
   const tileMeshRef = useRef<THREE.InstancedMesh>(null);
-  const tileGeo = useMemo(() => {
-    const geo = new THREE.CylinderGeometry(0.11, 0.125, 0.42, 7, 1, false, 0, Math.PI);
-    geo.rotateX(Math.PI / 2);
-    return geo;
-  }, []);
+  const tileGeo = getSharedRoofTileGeo();
 
   const tileMatrices = useMemo(() => {
     const matrices: THREE.Matrix4[] = [];
@@ -83,12 +121,6 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
     tileMatrices.forEach((mat, i) => mesh.setMatrixAt(i, mat));
     mesh.instanceMatrix.needsUpdate = true;
   }, [tileMatrices]);
-
-  useEffect(() => {
-    return () => {
-      tileGeo.dispose();
-    };
-  }, [tileGeo]);
 
   // Veranda column X positions
   const columnXs = [-width * 0.43, -width * 0.16, width * 0.16, width * 0.43];
@@ -203,14 +235,8 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
         ))}
 
         {/* Warm Interior Glow Backdrop */}
-        <mesh position={[0, -0.05, -0.02]}>
+        <mesh position={[0, -0.05, -0.02]} material={INTERIOR_GLOW_MAT}>
           <planeGeometry args={[width * 0.5, 2.6]} />
-          <meshStandardMaterial
-            color="#24160E"
-            emissive="#D97706"
-            emissiveIntensity={0.28}
-            roughness={0.85}
-          />
         </mesh>
 
         {/* 4 Recessed Timber Door Leaves (partially open at sides) */}
@@ -229,12 +255,11 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
 
       {/* Traditional Carved Wooden Signboard (Bảng hiệu gỗ) */}
       <group position={[0, 3.12, frontZ - 0.04]}>
-        <mesh material={woodMat} castShadow>
+        <mesh material={woodMat}>
           <boxGeometry args={[2.35, 0.52, 0.08]} />
         </mesh>
-        <mesh position={[0, 0, 0.045]}>
+        <mesh position={[0, 0, 0.045]} material={SIGNBOARD_INNER_MAT}>
           <boxGeometry args={[2.18, 0.38, 0.02]} />
-          <meshStandardMaterial color="#2D1910" roughness={0.6} />
         </mesh>
         {signText && (
           <Text
@@ -274,12 +299,12 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
               <mesh position={[0, -0.34, 0]} material={woodMat} castShadow>
                 <boxGeometry args={[width * 0.94, 0.06, 0.08]} />
               </mesh>
-              {/* Turned Balusters */}
+              {/* Turned Balusters (no individual castShadow to cut shadow draw calls) */}
               {Array.from({ length: 13 }).map((_, idx) => {
                 const bx = -width * 0.44 + (idx * width * 0.88) / 12;
                 return (
-                  <mesh key={idx} position={[bx, 0.02, 0]} material={warmWoodMat} castShadow>
-                    <cylinderGeometry args={[0.028, 0.032, 0.72, 8]} />
+                  <mesh key={idx} position={[bx, 0.02, 0]} material={warmWoodMat}>
+                    <cylinderGeometry args={[0.028, 0.032, 0.72, 6]} />
                   </mesh>
                 );
               })}
@@ -317,20 +342,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
         </group>
       )}
 
-      {/* Eave Rafters under Roof Overhang */}
-      {eaveRafterXs.map((rx, idx) => (
-        <mesh
-          key={idx}
-          position={[rx, height + 0.12, frontZ + 0.3]}
-          rotation={[roofPitch, 0, 0]}
-          material={woodMat}
-          castShadow
-        >
-          <boxGeometry args={[0.09, 0.1, 1.1]} />
-        </mesh>
-      ))}
-
-      {/* Pitched Roof Base Deck */}
+      {/* Pitched Roof Base Deck (Always visible at all LOD distances) */}
       <group position={[0, height + 0.2, 0]}>
         <mesh
           position={[0, roofHeight / 2, slopeRun / 2]}
@@ -361,47 +373,56 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = ({ spec }) => {
             position={[fx, roofHeight + 0.22, 0]}
             rotation={[0, 0, idx === 0 ? 0.28 : -0.28]}
             material={stoneMat}
-            castShadow
           >
             <boxGeometry args={[0.24, 0.26, 0.3]} />
           </mesh>
         ))}
       </group>
 
-      {/* Instanced 3D Yin-Yang Roof Tiles (1 draw call for the whole roof) */}
-      <instancedMesh
-        ref={tileMeshRef}
-        args={[tileGeo, roofMat, tileMatrices.length]}
-        castShadow
-        receiveShadow
-      />
+      {/* Fine Architectural Details under LOD (Hidden beyond 42m to boost FPS) */}
+      <Detailed distances={[0, 42]}>
+        <group>
+          {/* Eave Rafters under Roof Overhang */}
+          {eaveRafterXs.map((rx, idx) => (
+            <mesh
+              key={idx}
+              position={[rx, height + 0.12, frontZ + 0.3]}
+              rotation={[roofPitch, 0, 0]}
+              material={woodMat}
+            >
+              <boxGeometry args={[0.09, 0.1, 1.1]} />
+            </mesh>
+          ))}
 
-      {/* Porch Hanging Silk Lanterns */}
-      {[-width * 0.32, width * 0.32].map((lx, idx) => (
-        <group key={idx} position={[lx, 2.9, frontZ + 0.18]}>
-          <mesh position={[0, 0.22, 0]}>
-            <cylinderGeometry args={[0.01, 0.01, 0.44, 6]} />
-            <meshStandardMaterial color="#1F1A17" />
-          </mesh>
-          <mesh position={[0, 0.13, 0]}>
-            <cylinderGeometry args={[0.07, 0.09, 0.05, 10]} />
-            <meshStandardMaterial color="#2D1B12" />
-          </mesh>
-          <mesh scale={[1, 1.12, 1]} castShadow>
-            <sphereGeometry args={[0.17, 14, 12]} />
-            <meshStandardMaterial
-              color={lanternColor || '#E11D48'}
-              emissive={lanternColor || '#E11D48'}
-              emissiveIntensity={0.85}
-              roughness={0.45}
-            />
-          </mesh>
-          <mesh position={[0, -0.26, 0]}>
-            <cylinderGeometry args={[0.018, 0.03, 0.16, 6]} />
-            <meshStandardMaterial color="#991B1B" />
-          </mesh>
+          {/* Instanced 3D Yin-Yang Roof Tiles (base roof already casts shadow) */}
+          <instancedMesh
+            ref={tileMeshRef}
+            args={[tileGeo, roofMat, tileMatrices.length]}
+            receiveShadow
+          />
+
+          {/* Porch Hanging Silk Lanterns */}
+          {[-width * 0.32, width * 0.32].map((lx, idx) => (
+            <group key={idx} position={[lx, 2.9, frontZ + 0.18]}>
+              <mesh position={[0, 0.22, 0]} material={CORD_MAT}>
+                <cylinderGeometry args={[0.01, 0.01, 0.44, 5]} />
+              </mesh>
+              <mesh position={[0, 0.13, 0]} material={COLLAR_MAT}>
+                <cylinderGeometry args={[0.07, 0.09, 0.05, 8]} />
+              </mesh>
+              <mesh scale={[1, 1.12, 1]} material={porchLanternMat}>
+                <sphereGeometry args={[0.17, 10, 8]} />
+              </mesh>
+              <mesh position={[0, -0.26, 0]} material={TASSEL_MAT}>
+                <cylinderGeometry args={[0.018, 0.03, 0.16, 6]} />
+              </mesh>
+            </group>
+          ))}
         </group>
-      ))}
+
+        {/* Far LOD: empty group since main roof, walls, balcony & pillars remain visible */}
+        <group />
+      </Detailed>
     </group>
   );
-};
+});

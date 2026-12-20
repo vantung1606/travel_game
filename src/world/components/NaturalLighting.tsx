@@ -72,8 +72,13 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = ({
         />
       )}
 
-      {/* Subtle PBR environment reflections */}
-      <Environment preset={isGolden ? 'sunset' : 'park'} environmentIntensity={0.45} />
+      {/* Subtle PBR environment reflections (cached single-frame PMREM) */}
+      <Environment
+        preset={isGolden ? 'sunset' : 'park'}
+        environmentIntensity={isGolden ? 0.36 : 0.38}
+        frames={1}
+        resolution={128}
+      />
     </>
   );
 };

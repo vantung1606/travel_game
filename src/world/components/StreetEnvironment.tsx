@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -208,7 +208,8 @@ function VintageStreetLamp({
   );
 }
 
-export function StreetEnvironment({ streetLength, streetWidth }: StreetEnvironmentProps) {
+export const StreetEnvironment: React.FC<StreetEnvironmentProps> = React.memo(
+  ({ streetLength, streetWidth }) => {
   const sidewalkWidth = 2.6;
   const halfW = streetWidth / 2;
   const sidewalkCenterOffset = halfW + sidewalkWidth / 2;
@@ -390,4 +391,4 @@ export function StreetEnvironment({ streetLength, streetWidth }: StreetEnvironme
       ))}
     </group>
   );
-}
+});

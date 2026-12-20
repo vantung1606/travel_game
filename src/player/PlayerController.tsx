@@ -49,6 +49,17 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
 
   const smoothCamPos = useRef(new THREE.Vector3(spawnPosition[0], spawnPosition[1] + 2, spawnPosition[2] + 4));
   const lookTarget = useRef(new THREE.Vector3());
+  const forwardVecRef = useRef(new THREE.Vector3());
+  const rightVecRef = useRef(new THREE.Vector3());
+  const moveDirRef = useRef(new THREE.Vector3());
+  const eyePosRef = useRef(new THREE.Vector3());
+  const desiredPosRef = useRef(new THREE.Vector3());
+  const eulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
+  const lastTelemetryRef = useRef<{ x: number; z: number; locked: boolean }>({
+    x: spawnPosition[0],
+    z: spawnPosition[2],
+    locked: false,
+  });
   const telemetryClock = useRef(0);
 
   // Toggle camera with 'V' key
@@ -121,11 +132,11 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     const currentVel = body.linvel();
     const pos = body.translation();
 
-    // Movement vector relative to camera yaw
-    const forwardVec = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
-    const rightVec = new THREE.Vector3(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
+    // Movement vector relative to camera yaw (reusing refs to prevent GC allocations)
+    const forwardVec = forwardVecRef.current.set(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
+    const rightVec = rightVecRef.current.set(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
 
-    const moveDir = new THREE.Vector3();
+    const moveDir = moveDirRef.current.set(0, 0, 0);
     if (forward) moveDir.add(forwardVec);
     if (backward) moveDir.sub(forwardVec);
     if (right) moveDir.add(rightVec);
@@ -157,10 +168,10 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
 
     // Camera positioning: First-Person vs Third-Person
     if (cameraMode === 'first-person') {
-      const eyePos = new THREE.Vector3(pos.x, pos.y + 0.68, pos.z);
+      const eyePos = eyePosRef.current.set(pos.x, pos.y + 0.68, pos.z);
       camera.position.lerp(eyePos, Math.min(1, delta * 24));
-      const euler = new THREE.Euler(pitchRef.current, yawRef.current, 0, 'YXZ');
-      camera.quaternion.setFromEuler(euler);
+      eulerRef.current.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+      camera.quaternion.setFromEuler(eulerRef.current);
     } else {
       const dist = 4.2;
       const horizDist = dist * Math.cos(pitchRef.current * 0.6);
@@ -168,7 +179,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       const camZ = pos.z + Math.cos(yawRef.current) * horizDist;
       const camY = Math.max(pos.y + 0.6, pos.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
 
-      const desiredPos = new THREE.Vector3(camX, camY, camZ);
+      const desiredPos = desiredPosRef.current.set(camX, camY, camZ);
       smoothCamPos.current.lerp(desiredPos, Math.min(1, delta * 10));
       camera.position.copy(smoothCamPos.current);
 
@@ -176,17 +187,25 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       camera.lookAt(lookTarget.current);
     }
 
-    // Throttle telemetry updates to ~10 Hz
+    // Only notify parent when moved >= 0.45m or pointerLock changed to avoid 10Hz App re-renders
     telemetryClock.current += delta;
-    if (telemetryClock.current >= 0.1 && onTelemetry) {
+    if (telemetryClock.current >= 0.25 && onTelemetry) {
       telemetryClock.current = 0;
-      onTelemetry({
-        position: { x: pos.x, y: pos.y, z: pos.z },
-        speed: horizSpeed,
-        cameraMode,
-        pointerLocked: pointerLockedRef.current,
-        isGrounded,
-      });
+      const last = lastTelemetryRef.current;
+      const movedEnough = Math.hypot(pos.x - last.x, pos.z - last.z) >= 0.45;
+      const lockChanged = last.locked !== pointerLockedRef.current;
+      if (movedEnough || lockChanged) {
+        last.x = pos.x;
+        last.z = pos.z;
+        last.locked = pointerLockedRef.current;
+        onTelemetry({
+          position: { x: pos.x, y: pos.y, z: pos.z },
+          speed: horizSpeed,
+          cameraMode,
+          pointerLocked: pointerLockedRef.current,
+          isGrounded,
+        });
+      }
     }
   });
 

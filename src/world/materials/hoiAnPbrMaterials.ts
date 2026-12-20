@@ -20,7 +20,7 @@ function configureTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   if (isColor) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -86,12 +86,22 @@ function buildNormalMapFromHeight(
   return configureTexture(normalCanvas, repeatX, repeatY, false);
 }
 
+function normalizeHoiAnWallTint(baseHex: string): string {
+  const num = parseInt(baseHex.replace('#', ''), 16);
+  if (Number.isNaN(num)) return '#D9A443';
+  const r = (num >> 16) & 255;
+  if (r >= 224) return '#E2B354'; // Vàng mật ong sáng
+  if (r >= 212) return '#D9A443'; // Vàng nghệ Hội An đặc trưng
+  return '#CFA04A'; // Vàng vôi cổ trầm
+}
+
 /**
  * Tường vôi vàng cổ Hội An: BaseColor + NormalMap + RoughnessMap + AOMap.
- * Có độ sần vữa vôi, vết loang ẩm mốc chân tường và vết nứt nhỏ tự nhiên.
+ * Chuẩn hóa về 3 biến thể vàng Hội An dùng chung cache để tiết kiệm VRAM.
  */
 export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMaterial {
-  const key = `wall:${baseHex}`;
+  const paletteHex = normalizeHoiAnWallTint(baseHex);
+  const key = `wall:${paletteHex}`;
   const cached = materialCache.get(key);
   if (cached) return cached;
 
@@ -101,7 +111,7 @@ export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMat
   const [roughCanvas, rCtx] = createCanvas(size);
   const [aoCanvas, aoCtx] = createCanvas(size);
 
-  ctx.fillStyle = baseHex;
+  ctx.fillStyle = paletteHex;
   ctx.fillRect(0, 0, size, size);
 
   hCtx.fillStyle = '#808080';
@@ -187,9 +197,10 @@ export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMat
     normalScale: new THREE.Vector2(0.55, 0.55),
     roughnessMap: configureTexture(roughCanvas, 2, 2, false),
     aoMap: configureTexture(aoCanvas, 1, 1, false),
-    aoMapIntensity: 0.65,
+    aoMapIntensity: 0.7,
     roughness: 0.92,
-    metalness: 0.02,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
   });
 
   materialCache.set(key, mat);

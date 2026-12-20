@@ -31,3 +31,4 @@ export function PerformanceMonitor({ enabled, onStats }: PerformanceMonitorProps
 
   return null;
 }
+

@@ -1,7 +1,7 @@
 import { Component, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { KeyboardControls } from '@react-three/drei';
+import { AdaptiveDpr, KeyboardControls } from '@react-three/drei';
 import type { KeyboardControlsEntry } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -85,6 +85,14 @@ export function App() {
     );
   }, []);
 
+  const handleAssetError = useCallback((err: Error) => {
+    setAssetError(err.message);
+  }, []);
+
+  const handleTogglePerfHud = useCallback(() => {
+    setShowPerfHud((prev) => !prev);
+  }, []);
+
   const activeZone = HOI_AN_STREET_ZONE;
 
   const keyMap = useMemo<KeyboardControlsEntry<ControlName>[]>(
@@ -136,6 +144,7 @@ export function App() {
                 toneMappingExposure: 1.0,
               }}
             >
+              <AdaptiveDpr pixelated={false} />
               <PerformanceMonitor
                 enabled={screenState === 'playing' && showPerfHud}
                 onStats={setPerfStats}
@@ -145,7 +154,7 @@ export function App() {
                   zone={activeZone}
                   timeOfDay={timeOfDay}
                   graphicsQuality={graphicsQuality}
-                  onAssetError={(err) => setAssetError(err.message)}
+                  onAssetError={handleAssetError}
                 />
 
                 {screenState === 'playing' && (
@@ -191,7 +200,7 @@ export function App() {
           onToggleCamera={handleToggleCamera}
           onToggleTimeOfDay={handleToggleTime}
           onCycleQuality={handleCycleQuality}
-          onTogglePerfHud={() => setShowPerfHud((prev) => !prev)}
+          onTogglePerfHud={handleTogglePerfHud}
           onExitToMenu={handleExitToMenu}
         />
       )}
