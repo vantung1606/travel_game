@@ -161,10 +161,10 @@ function TerracottaPlanter({
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
       <CuboidCollider args={[0.32, 0.45, 0.32]} position={[0, 0.45, 0]} />
-      <Detailed distances={[0, 24]}>
+      <Detailed distances={[0, 16]}>
         <AssetErrorBoundary fallback={fallbackPlanter}>
           <Suspense fallback={fallbackPlanter}>
-            <GltfModel url={PLANTER_GLTF_URL} scale={1.38} castShadow receiveShadow />
+            <GltfModel url={PLANTER_GLTF_URL} scale={1.38} castShadow={false} receiveShadow />
           </Suspense>
         </AssetErrorBoundary>
         {fallbackPlanter}
@@ -199,14 +199,14 @@ function VintageStreetLamp({
   return (
     <RigidBody type="fixed" position={position} colliders={false}>
       <CuboidCollider args={[0.16, 1.9, 0.16]} position={[0, 1.9, 0]} />
-      <Detailed distances={[0, 32]}>
+      <Detailed distances={[0, 22]}>
         <AssetErrorBoundary fallback={fallbackLamp}>
           <Suspense fallback={fallbackLamp}>
             <GltfModel
               url={LAMP_GLTF_URL}
               rotation={[0, side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
               scale={0.95}
-              castShadow
+              castShadow={false}
               receiveShadow
             />
           </Suspense>

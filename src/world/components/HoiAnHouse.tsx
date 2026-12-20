@@ -31,15 +31,14 @@ const SIGNBOARD_INNER_MAT = new THREE.MeshStandardMaterial({
 });
 
 const INTERIOR_GLOW_MAT = new THREE.MeshStandardMaterial({
-  color: '#24160E',
-  emissive: '#D97706',
-  emissiveIntensity: 0.32,
-  roughness: 0.85,
+  color: '#2A190F',
+  emissive: '#C87D32',
+  emissiveIntensity: 0.15,
+  roughness: 0.88,
 });
-registerDynamicEmissive(INTERIOR_GLOW_MAT, 0.08, 0.82);
+registerDynamicEmissive(INTERIOR_GLOW_MAT, 0.04, 0.36);
 
 const CORD_MAT = new THREE.MeshStandardMaterial({ color: '#1F1A17', roughness: 0.9 });
-const COLLAR_MAT = new THREE.MeshStandardMaterial({ color: '#2D1B12', roughness: 0.7 });
 const TASSEL_MAT = new THREE.MeshStandardMaterial({ color: '#991B1B', roughness: 0.85 });
 const ASSEMBLY_PILLAR_MAT = new THREE.MeshStandardMaterial({
   color: '#6E261E',
@@ -63,17 +62,32 @@ const ASSEMBLY_SIGN_MAT = new THREE.MeshStandardMaterial({
 });
 const porchLanternMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
+let sharedPorchLanternGeo: THREE.LatheGeometry | null = null;
+function getPorchLanternGeo(): THREE.LatheGeometry {
+  if (sharedPorchLanternGeo) return sharedPorchLanternGeo;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const angle = t * Math.PI;
+    const r = Math.max(0.045, Math.sin(angle) * 0.17 + Math.sin(t * Math.PI * 8) * 0.006 * Math.sin(angle));
+    pts.push(new THREE.Vector2(r, (t - 0.5) * 0.34));
+  }
+  sharedPorchLanternGeo = new THREE.LatheGeometry(pts, 12);
+  sharedPorchLanternGeo.computeVertexNormals();
+  return sharedPorchLanternGeo;
+}
+
 function getPorchLanternMat(color: string): THREE.MeshStandardMaterial {
   const cached = porchLanternMatCache.get(color);
   if (cached) return cached;
   const mat = new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: 0.92,
-    roughness: 0.5,
+    emissiveIntensity: 0.75,
+    roughness: 0.55,
     envMapIntensity: 0.2,
   });
-  registerDynamicEmissive(mat, 0.2, 1.28);
+  registerDynamicEmissive(mat, 0.18, 1.05);
   porchLanternMatCache.set(color, mat);
   return mat;
 }
@@ -117,7 +131,12 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
   const balusterRef = useRef<THREE.InstancedMesh>(null);
   const louverRef = useRef<THREE.InstancedMesh>(null);
   const rafterRef = useRef<THREE.InstancedMesh>(null);
+  const pillarRef = useRef<THREE.InstancedMesh>(null);
+  const plinthRef = useRef<THREE.InstancedMesh>(null);
+  const doorLeavesRef = useRef<THREE.InstancedMesh>(null);
+  const stepsRef = useRef<THREE.InstancedMesh>(null);
   const tileGeo = getSharedRoofTileGeo();
+  const porchLanternGeo = getPorchLanternGeo();
 
   const tileMatrices = useMemo(() => {
     const matrices: THREE.Matrix4[] = [];
@@ -161,6 +180,46 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
+    if (pillarRef.current && plinthRef.current) {
+      columnXs.forEach((px, i) => {
+        dummy.position.set(px, 2.02, frontZ - 0.14);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        pillarRef.current!.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px, 0.42, frontZ - 0.14);
+        dummy.updateMatrix();
+        plinthRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      pillarRef.current.instanceMatrix.needsUpdate = true;
+      plinthRef.current.instanceMatrix.needsUpdate = true;
+    }
+    if (doorLeavesRef.current) {
+      const xs = [-width * 0.2, -width * 0.11, width * 0.11, width * 0.2];
+      xs.forEach((dx, idx) => {
+        dummy.position.set(dx, 1.6, innerFrontZ + 0.09);
+        dummy.rotation.set(0, idx < 2 ? 0.35 : -0.35, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        doorLeavesRef.current!.setMatrixAt(idx, dummy.matrix);
+      });
+      doorLeavesRef.current.instanceMatrix.needsUpdate = true;
+    }
+    if (stepsRef.current) {
+      const stepData = [
+        { y: 0.24, z: frontZ + 0.18, sy: 0.14, sz: 0.28, sx: width * 0.48 },
+        { y: 0.17, z: frontZ + 0.4, sy: 0.12, sz: 0.24, sx: width * 0.52 },
+        { y: 0.1, z: frontZ + 0.6, sy: 0.1, sz: 0.22, sx: width * 0.56 },
+      ];
+      stepData.forEach((st, idx) => {
+        dummy.position.set(0, st.y, st.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(st.sx, st.sy, st.sz);
+        dummy.updateMatrix();
+        stepsRef.current!.setMatrixAt(idx, dummy.matrix);
+      });
+      stepsRef.current.instanceMatrix.needsUpdate = true;
+    }
     if (balusterRef.current && floors === 2 && hasBalcony) {
       for (let i = 0; i < 13; i++) {
         const bx = -width * 0.44 + (i * width * 0.88) / 12;
@@ -217,29 +276,17 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
       </RigidBody>
 
       {/* Stepped Granite Foundation & Veranda Deck */}
-      <mesh position={[0, 0.11, 0]} material={stoneMat} castShadow receiveShadow>
+      <mesh position={[0, 0.11, 0]} material={stoneMat} receiveShadow>
         <boxGeometry args={[width + 0.24, 0.22, depth + 0.24]} />
       </mesh>
       <mesh position={[0, 0.25, frontZ - recessDepth / 2]} material={stoneMat} receiveShadow>
         <boxGeometry args={[width + 0.08, 0.1, recessDepth + 0.28]} />
       </mesh>
 
-      {/* Bậc tam cấp 3 bậc bằng đá trước hiên chính */}
-      {[
-        { y: 0.24, z: frontZ + 0.18, h: 0.14, d: 0.28, w: width * 0.48 },
-        { y: 0.17, z: frontZ + 0.4, h: 0.12, d: 0.24, w: width * 0.52 },
-        { y: 0.1, z: frontZ + 0.6, h: 0.1, d: 0.22, w: width * 0.56 },
-      ].map((step, idx) => (
-        <mesh
-          key={`tam-cap-${idx}`}
-          position={[0, step.y, step.z]}
-          material={stoneMat}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[step.w, step.h, step.d]} />
-        </mesh>
-      ))}
+      {/* Instanced Bậc tam cấp 3 bậc bằng đá (1 draw call) */}
+      <instancedMesh ref={stepsRef} args={[undefined, undefined, 3]} material={stoneMat} receiveShadow>
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
 
       {/* Main House Core Body (recessed behind ground veranda, full depth on upper floor) */}
       <mesh
@@ -257,7 +304,6 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
           key={idx}
           position={[sx, 1.85, frontZ - recessDepth / 2]}
           material={wallMat}
-          castShadow
           receiveShadow
         >
           <boxGeometry args={[0.32, 3.3, recessDepth]} />
@@ -276,58 +322,37 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         </mesh>
       )}
 
-      {/* Turned Wooden Veranda Pillars + Stone Plinths + Corbel Brackets */}
-      {columnXs.map((px, idx) => (
-        <group key={idx} position={[px, 0.3, frontZ - 0.14]}>
-          {/* Carved Stone Base (Chân tảng) */}
-          <mesh position={[0, 0.12, 0]} material={stoneMat} castShadow receiveShadow>
-            <cylinderGeometry args={[0.14, 0.17, 0.24, 10]} />
-          </mesh>
-          {/* Turned Ironwood Shaft (Red lacquered for Assembly Hall) */}
-          <mesh position={[0, 1.72, 0]} material={pillarMat} castShadow receiveShadow>
-            <cylinderGeometry args={[0.095, 0.11, 3.0, 12]} />
-          </mesh>
-          {/* Top Wooden Bracket (Kẻ truyền) */}
-          <mesh position={[0, 3.12, -0.25]} material={woodMat} castShadow>
-            <boxGeometry args={[0.16, 0.18, 0.68]} />
-          </mesh>
-        </group>
-      ))}
+      {/* Instanced Veranda Pillars & Stone Plinths (2 draw calls instead of 12) */}
+      <instancedMesh ref={plinthRef} args={[undefined, undefined, 4]} material={stoneMat}>
+        <cylinderGeometry args={[0.14, 0.17, 0.24, 8]} />
+      </instancedMesh>
+      <instancedMesh ref={pillarRef} args={[undefined, undefined, 4]} material={pillarMat}>
+        <cylinderGeometry args={[0.095, 0.11, 3.0, 10]} />
+      </instancedMesh>
 
       {/* Veranda Header Beam */}
       <mesh position={[0, 3.42, frontZ - 0.14]} material={woodMat} castShadow>
         <boxGeometry args={[width - 0.2, 0.22, 0.22]} />
       </mesh>
 
-      {/* Recessed Traditional Multi-Panel Wooden Doors (Cửa bức bàn) */}
+      {/* Instanced 4 Recessed Timber Door Leaves (1 draw call) */}
+      <instancedMesh ref={doorLeavesRef} args={[undefined, undefined, 4]} material={warmWoodMat}>
+        <boxGeometry args={[width * 0.11, 2.52, 0.06]} />
+      </instancedMesh>
+
+      {/* Recessed Traditional Multi-Panel Wooden Doors Frame */}
       <group position={[0, 1.68, innerFrontZ + 0.04]}>
-        {/* Outer Heavy Timber Frame */}
-        <mesh position={[0, 1.38, 0]} material={woodMat} castShadow>
+        <mesh position={[0, 1.38, 0]} material={woodMat}>
           <boxGeometry args={[width * 0.58, 0.16, 0.16]} />
         </mesh>
         {[-width * 0.28, width * 0.28].map((fx, idx) => (
-          <mesh key={idx} position={[fx, 0, 0]} material={woodMat} castShadow>
+          <mesh key={idx} position={[fx, 0, 0]} material={woodMat}>
             <boxGeometry args={[0.14, 2.76, 0.16]} />
           </mesh>
         ))}
-
-        {/* Warm Interior Glow Backdrop */}
         <mesh position={[0, -0.05, -0.02]} material={INTERIOR_GLOW_MAT}>
           <planeGeometry args={[width * 0.5, 2.6]} />
         </mesh>
-
-        {/* 4 Recessed Timber Door Leaves (partially open at sides) */}
-        {[-width * 0.2, -width * 0.11, width * 0.11, width * 0.2].map((dx, idx) => (
-          <mesh
-            key={idx}
-            position={[dx, -0.08, 0.05]}
-            rotation={[0, idx < 2 ? 0.35 : -0.35, 0]}
-            material={warmWoodMat}
-            castShadow
-          >
-            <boxGeometry args={[width * 0.11, 2.52, 0.06]} />
-          </mesh>
-        ))}
       </group>
 
       {/* Traditional Carved Wooden Signboard (Bảng hiệu gỗ) */}
@@ -483,8 +508,8 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         ))}
       </group>
 
-      {/* Fine Architectural Details under LOD (Hidden beyond 42m to boost FPS) */}
-      <Detailed distances={[0, 42]}>
+      {/* Fine Architectural Details under LOD (Hidden beyond 26m to boost FPS) */}
+      <Detailed distances={[0, 26]}>
         <group>
           {/* Instanced Eave Rafters & Balcony Joists (1 draw call) */}
           <instancedMesh
@@ -502,20 +527,15 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
             receiveShadow
           />
 
-          {/* Porch Hanging Silk Lanterns */}
+          {/* Porch Hanging Ribbed Silk Lanterns (LatheGeometry, no plain spheres) */}
           {[-width * 0.32, width * 0.32].map((lx, idx) => (
             <group key={idx} position={[lx, 2.9, frontZ + 0.18]}>
               <mesh position={[0, 0.22, 0]} material={CORD_MAT}>
                 <cylinderGeometry args={[0.01, 0.01, 0.44, 5]} />
               </mesh>
-              <mesh position={[0, 0.13, 0]} material={COLLAR_MAT}>
-                <cylinderGeometry args={[0.07, 0.09, 0.05, 8]} />
-              </mesh>
-              <mesh scale={[1, 1.12, 1]} material={porchLanternMat}>
-                <sphereGeometry args={[0.17, 10, 8]} />
-              </mesh>
+              <mesh geometry={porchLanternGeo} material={porchLanternMat} />
               <mesh position={[0, -0.26, 0]} material={TASSEL_MAT}>
-                <cylinderGeometry args={[0.018, 0.03, 0.16, 6]} />
+                <cylinderGeometry args={[0.016, 0.026, 0.16, 6]} />
               </mesh>
             </group>
           ))}

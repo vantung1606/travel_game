@@ -352,14 +352,14 @@ export function getCobbleStreetMaterial(): THREE.MeshStandardMaterial {
   const [roughCanvas, rCtx] = createCanvas(size);
   const [aoCanvas, aoCtx] = createCanvas(size);
 
-  // Mortar bed
-  ctx.fillStyle = '#36322D';
+  // Natural warm sand-stone mortar bed (avoid harsh black grid lines)
+  ctx.fillStyle = '#5C564D';
   ctx.fillRect(0, 0, size, size);
-  hCtx.fillStyle = '#262626';
+  hCtx.fillStyle = '#525252';
   hCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = '#F2F2F2';
+  rCtx.fillStyle = '#E6E6E6';
   rCtx.fillRect(0, 0, size, size);
-  aoCtx.fillStyle = '#5E5E5E';
+  aoCtx.fillStyle = '#9E9E9E';
   aoCtx.fillRect(0, 0, size, size);
 
   const rows = 10;
@@ -372,38 +372,46 @@ export function getCobbleStreetMaterial(): THREE.MeshStandardMaterial {
     for (let c = -1; c <= cols; c++) {
       const x = c * colW + offset;
       const y = r * rowH;
-      const v = 86 + Math.floor(Math.random() * 26);
+      const v = 98 + Math.floor(Math.random() * 24);
 
-      ctx.fillStyle = `rgb(${v + 6}, ${v + 1}, ${v - 7})`;
-      ctx.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
+      ctx.fillStyle = `rgb(${v + 5}, ${v + 1}, ${v - 5})`;
+      ctx.fillRect(x + 1.5, y + 1.5, colW - 3, rowH - 3);
 
       // Worn smooth stone top
-      ctx.fillStyle = 'rgba(240, 228, 210, 0.08)';
-      ctx.fillRect(x + 7, y + 7, colW - 14, rowH - 14);
+      ctx.fillStyle = 'rgba(240, 228, 210, 0.09)';
+      ctx.fillRect(x + 5, y + 5, colW - 10, rowH - 10);
 
-      const hv = 175 + Math.floor(Math.random() * 45);
+      const hv = 170 + Math.floor(Math.random() * 40);
       hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
-      hCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+      hCtx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
 
-      // Center of cobbles slightly smoother than mortar joints
-      const rv = 155 + Math.floor(Math.random() * 45);
+      const rv = 160 + Math.floor(Math.random() * 40);
       rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
-      rCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+      rCtx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
 
-      aoCtx.fillStyle = '#EDEDED';
-      aoCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+      aoCtx.fillStyle = '#F0F0F0';
+      aoCtx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
     }
+  }
+
+  // Subtle granite speckle across cobbles
+  for (let i = 0; i < 1800; i++) {
+    const gx = Math.random() * size;
+    const gy = Math.random() * size;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,250,240,0.06)' : 'rgba(40,36,30,0.08)';
+    ctx.fillRect(gx, gy, 2, 2);
   }
 
   const mat = new THREE.MeshStandardMaterial({
     map: configureTexture(colorCanvas, 4, 22, true),
-    normalMap: buildNormalMapFromHeight(heightCanvas, 3.0, 4, 22),
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalMap: buildNormalMapFromHeight(heightCanvas, 2.2, 4, 22),
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: configureTexture(roughCanvas, 4, 22, false),
     aoMap: configureTexture(aoCanvas, 4, 22, false),
-    aoMapIntensity: 0.75,
-    roughness: 0.76,
-    metalness: 0.05,
+    aoMapIntensity: 0.45,
+    roughness: 0.82,
+    metalness: 0.03,
+    envMapIntensity: 0.35,
   });
 
   materialCache.set(key, mat);

@@ -41,8 +41,8 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
 
   useFrame((_, delta) => {
     if (autoCycle) {
-      // ~0.18 game-hours/sec (~133s for full 24h cycle)
-      timeHoursRef.current = (timeHoursRef.current + delta * 0.18) % 24;
+      // Gentle cycle (~0.065 game-hours/sec) so players enjoy each phase comfortably
+      timeHoursRef.current = (timeHoursRef.current + delta * 0.065) % 24;
     }
 
     const s = stateRef.current;
@@ -102,8 +102,8 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
         intensity={initial.sunIntensity}
         color={initial.sunColor}
         castShadow={graphicsQuality !== 'low'}
-        shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
-        shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
+        shadow-mapSize-width={graphicsQuality === 'high' ? 1536 : 1024}
+        shadow-mapSize-height={graphicsQuality === 'high' ? 1536 : 1024}
         shadow-camera-near={1}
         shadow-camera-far={135}
         shadow-camera-left={-48}
@@ -122,10 +122,10 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
             pointLightRefs.current[idx] = el;
           }}
           position={pos}
-          color="#FFA852"
+          color="#FFD099"
           intensity={initial.pointLightIntensity}
-          distance={22}
-          decay={1.8}
+          distance={20}
+          decay={1.7}
         />
       ))}
 

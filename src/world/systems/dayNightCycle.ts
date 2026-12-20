@@ -68,25 +68,25 @@ interface LightKeyframe {
 const KEYFRAMES: LightKeyframe[] = [
   {
     hour: 0,
-    sky: new THREE.Color('#0E1628'),
-    sun: new THREE.Color('#7C98C8'),
-    hemiSky: new THREE.Color('#1E2D4C'),
-    hemiGround: new THREE.Color('#1A1512'),
-    sunIntensity: 0.35,
-    hemiIntensity: 0.34,
-    ambientIntensity: 0.24,
-    nightFactor: 1.0,
+    sky: new THREE.Color('#1B2A4A'),
+    sun: new THREE.Color('#9DB6E2'),
+    hemiSky: new THREE.Color('#2E4470'),
+    hemiGround: new THREE.Color('#2A221B'),
+    sunIntensity: 0.78,
+    hemiIntensity: 0.58,
+    ambientIntensity: 0.4,
+    nightFactor: 0.95,
   },
   {
     hour: 5.0,
-    sky: new THREE.Color('#1B243D'),
-    sun: new THREE.Color('#92A4C8'),
-    hemiSky: new THREE.Color('#2B395A'),
-    hemiGround: new THREE.Color('#211B16'),
-    sunIntensity: 0.4,
-    hemiIntensity: 0.38,
-    ambientIntensity: 0.26,
-    nightFactor: 0.92,
+    sky: new THREE.Color('#263759'),
+    sun: new THREE.Color('#A8BEE6'),
+    hemiSky: new THREE.Color('#3B507A'),
+    hemiGround: new THREE.Color('#322921'),
+    sunIntensity: 0.85,
+    hemiIntensity: 0.6,
+    ambientIntensity: 0.42,
+    nightFactor: 0.85,
   },
   {
     hour: 6.3, // Bình minh
@@ -144,26 +144,26 @@ const KEYFRAMES: LightKeyframe[] = [
     nightFactor: 0.62,
   },
   {
-    hour: 19.2, // Chập tối -> Ban đêm
-    sky: new THREE.Color('#18223A'),
-    sun: new THREE.Color('#809AC9'),
-    hemiSky: new THREE.Color('#253558'),
-    hemiGround: new THREE.Color('#1C1612'),
-    sunIntensity: 0.42,
-    hemiIntensity: 0.38,
-    ambientIntensity: 0.25,
-    nightFactor: 0.98,
+    hour: 19.2, // Chập tối -> Ban đêm trăng thanh
+    sky: new THREE.Color('#203154'),
+    sun: new THREE.Color('#A2BBE6'),
+    hemiSky: new THREE.Color('#334B78'),
+    hemiGround: new THREE.Color('#2C231C'),
+    sunIntensity: 0.82,
+    hemiIntensity: 0.6,
+    ambientIntensity: 0.42,
+    nightFactor: 0.92,
   },
   {
     hour: 24.0,
-    sky: new THREE.Color('#0E1628'),
-    sun: new THREE.Color('#7C98C8'),
-    hemiSky: new THREE.Color('#1E2D4C'),
-    hemiGround: new THREE.Color('#1A1512'),
-    sunIntensity: 0.35,
-    hemiIntensity: 0.34,
-    ambientIntensity: 0.24,
-    nightFactor: 1.0,
+    sky: new THREE.Color('#1B2A4A'),
+    sun: new THREE.Color('#9DB6E2'),
+    hemiSky: new THREE.Color('#2E4470'),
+    hemiGround: new THREE.Color('#2A221B'),
+    sunIntensity: 0.78,
+    hemiIntensity: 0.58,
+    ambientIntensity: 0.4,
+    nightFactor: 0.95,
   },
 ];
 
@@ -232,9 +232,9 @@ export function evaluateDayNightState(rawHours: number, out: DayNightState): voi
   out.ambientIntensity = THREE.MathUtils.lerp(k0.ambientIntensity, k1.ambientIntensity, t);
 
   const nightFactor = THREE.MathUtils.lerp(k0.nightFactor, k1.nightFactor, t);
-  out.lanternGlow = THREE.MathUtils.lerp(0.18, 1.35, nightFactor);
-  out.windowGlow = THREE.MathUtils.lerp(0.08, 0.72, nightFactor);
-  out.pointLightIntensity = nightFactor > 0.15 ? nightFactor * 2.8 : 0;
+  out.lanternGlow = THREE.MathUtils.lerp(0.18, 1.15, nightFactor);
+  out.windowGlow = THREE.MathUtils.lerp(0.06, 0.38, nightFactor);
+  out.pointLightIntensity = nightFactor > 0.2 ? nightFactor * 1.65 : 0;
   setLatestTimeSnapshot(out.hours, nightFactor);
 
   // Sun/Moon arc from East (+X) to West (-X)

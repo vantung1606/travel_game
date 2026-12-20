@@ -12,7 +12,6 @@ interface HoiAnLanternProps {
 let sharedLanternGeo: THREE.LatheGeometry | null = null;
 const silkMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 let sharedTasselMat: THREE.MeshStandardMaterial | null = null;
-let sharedBrassMat: THREE.MeshStandardMaterial | null = null;
 
 function getLanternBodyGeometry(): THREE.LatheGeometry {
   if (sharedLanternGeo) return sharedLanternGeo;
@@ -61,17 +60,6 @@ function getTasselMaterial(): THREE.MeshStandardMaterial {
   return sharedTasselMat;
 }
 
-function getBrassMaterial(): THREE.MeshStandardMaterial {
-  if (!sharedBrassMat) {
-    sharedBrassMat = new THREE.MeshStandardMaterial({
-      color: '#B58938',
-      roughness: 0.35,
-      metalness: 0.78,
-    });
-  }
-  return sharedBrassMat;
-}
-
 export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) => {
   const { position, color = '#D84B2A', scale = 1 } = spec;
   const phase = position[0] * 0.7 + position[2] * 0.35;
@@ -81,7 +69,6 @@ export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) =
   const woodMat = getDarkWoodMaterial('dark');
   const silkMat = getSilkMaterial(color);
   const tasselMat = getTasselMaterial();
-  const brassMat = getBrassMaterial();
 
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
@@ -97,21 +84,15 @@ export const HoiAnLantern: React.FC<HoiAnLanternProps> = React.memo(({ spec }) =
       </mesh>
 
       <group ref={groupRef} position={[0, -0.02, 0]}>
-        <mesh position={[0, 0.26, 0]} material={brassMat}>
-          <torusGeometry args={[0.025, 0.005, 6, 10]} />
-        </mesh>
         <mesh position={[0, 0.22, 0]} material={woodMat}>
-          <cylinderGeometry args={[0.072, 0.082, 0.04, 12]} />
+          <cylinderGeometry args={[0.072, 0.082, 0.04, 10]} />
         </mesh>
         <mesh geometry={bodyGeo} material={silkMat} />
         <mesh position={[0, -0.22, 0]} material={woodMat}>
-          <cylinderGeometry args={[0.08, 0.065, 0.04, 12]} />
+          <cylinderGeometry args={[0.08, 0.065, 0.04, 10]} />
         </mesh>
-        <mesh position={[0, -0.255, 0]} material={brassMat}>
-          <sphereGeometry args={[0.018, 8, 8]} />
-        </mesh>
-        <mesh position={[0, -0.37, 0]} material={tasselMat}>
-          <cylinderGeometry args={[0.01, 0.026, 0.22, 8]} />
+        <mesh position={[0, -0.36, 0]} material={tasselMat}>
+          <cylinderGeometry args={[0.01, 0.024, 0.2, 6]} />
         </mesh>
       </group>
     </group>

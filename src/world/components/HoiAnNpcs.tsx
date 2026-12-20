@@ -20,13 +20,15 @@ registerDynamicEmissive(STALL_LANTERN_MAT, 0.15, 1.35);
 const MAX_ACTIVE_NPC_DIST_SQ = 45 * 45;
 
 function pickNpcModel(spec: NpcSpec): { url: string; stripPrefix: boolean; height: number } {
-  if (spec.id === 'npc-tourist-1' || spec.id === 'npc-tourist-3' || spec.id === 'npc-local-2' || spec.id === 'npc-vendor-1') {
+  if (
+    spec.id === 'npc-tourist-1' ||
+    spec.id === 'npc-tourist-3' ||
+    spec.id === 'npc-local-2' ||
+    spec.id === 'npc-vendor-1'
+  ) {
     return { url: '/models/characters/Michelle.glb', stripPrefix: false, height: 1.66 };
   }
-  if (spec.id === 'npc-tourist-2') {
-    return { url: '/models/characters/readyplayer.me.glb', stripPrefix: true, height: 1.75 };
-  }
-  return { url: '/models/characters/Soldier.glb', stripPrefix: false, height: 1.73 };
+  return { url: '/models/characters/readyplayer.me.glb', stripPrefix: true, height: 1.74 };
 }
 
 interface NpcAgentProps {
@@ -128,7 +130,7 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
           hasConicalHat={spec.hasHat}
           targetHeight={modelCfg.height}
           visible={inRange}
-          castShadow
+          castShadow={false}
         />
 
         {isVendor && inRange && (
