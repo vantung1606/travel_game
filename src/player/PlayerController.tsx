@@ -53,11 +53,12 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   const [moveSpeed, setMoveSpeed] = useState(0);
 
   const smoothCamPos = useRef(new THREE.Vector3(spawnPosition[0], spawnPosition[1] + 2, spawnPosition[2] + 4));
+  const smoothedPlayerPos = useRef(new THREE.Vector3(spawnPosition[0], spawnPosition[1], spawnPosition[2]));
+  const smoothCamDist = useRef(4.2);
   const lookTarget = useRef(new THREE.Vector3());
   const forwardVecRef = useRef(new THREE.Vector3());
   const rightVecRef = useRef(new THREE.Vector3());
   const moveDirRef = useRef(new THREE.Vector3());
-  const eyePosRef = useRef(new THREE.Vector3());
   const desiredPosRef = useRef(new THREE.Vector3());
   const rayDirRef = useRef(new THREE.Vector3());
   const eulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
@@ -179,25 +180,34 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     const horizSpeed = Math.hypot(currentVel.x, currentVel.z);
     setMoveSpeed((prev) => (Math.abs(prev - horizSpeed) > 0.25 ? horizSpeed : prev));
 
-    // Camera positioning: First-Person vs Third-Person
+    // Smooth player position with frame-rate-independent damping to eliminate Rapier step jitter
+    const d = Math.min(delta, 0.05);
+    const xzFactor = 1 - Math.exp(-22 * d);
+    const yFactor = isGrounded ? 1 - Math.exp(-10 * d) : 1 - Math.exp(-22 * d);
+    const sp = smoothedPlayerPos.current;
+    sp.x += (pos.x - sp.x) * xzFactor;
+    sp.z += (pos.z - sp.z) * xzFactor;
+    sp.y += (pos.y - sp.y) * yFactor;
+
+    // Camera positioning: First-Person vs Third-Person (both anchored to smoothedPlayerPos)
     if (cameraMode === 'first-person') {
-      const eyePos = eyePosRef.current.set(pos.x, pos.y + 0.68, pos.z);
-      camera.position.lerp(eyePos, Math.min(1, delta * 24));
+      camera.position.set(sp.x, sp.y + 0.68, sp.z);
       eulerRef.current.set(pitchRef.current, yawRef.current, 0, 'YXZ');
       camera.quaternion.setFromEuler(eulerRef.current);
     } else {
       const dist = 4.2;
       const horizDist = dist * Math.cos(pitchRef.current * 0.6);
-      const camX = pos.x + Math.sin(yawRef.current) * horizDist;
-      const camZ = pos.z + Math.cos(yawRef.current) * horizDist;
-      const camY = Math.max(pos.y + 0.6, pos.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
+      const camX = sp.x + Math.sin(yawRef.current) * horizDist;
+      const camZ = sp.z + Math.cos(yawRef.current) * horizDist;
+      const camY = Math.max(sp.y + 0.6, sp.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
 
-      lookTarget.current.set(pos.x, pos.y + 0.72, pos.z);
+      lookTarget.current.set(sp.x, sp.y + 0.72, sp.z);
       desiredPosRef.current.set(camX, camY, camZ);
 
       // Camera collision check via Rapier raycast from player head toward camera
       const rayDir = rayDirRef.current.copy(desiredPosRef.current).sub(lookTarget.current);
       const maxRayLen = rayDir.length();
+      let targetDist = maxRayLen;
       if (maxRayLen > 0.1) {
         rayDir.divideScalar(maxRayLen);
         const ray = new rapier.Ray(
@@ -206,12 +216,16 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
         );
         const hit = world.castRay(ray, maxRayLen, false, undefined, undefined, undefined, body);
         if (hit && hit.timeOfImpact < maxRayLen) {
-          const safeDist = Math.max(0.75, hit.timeOfImpact - 0.35);
-          desiredPosRef.current.copy(lookTarget.current).addScaledVector(rayDir, safeDist);
+          targetDist = Math.max(0.95, hit.timeOfImpact - 0.35);
         }
       }
 
-      smoothCamPos.current.lerp(desiredPosRef.current, Math.min(1, delta * 12));
+      smoothCamDist.current += (targetDist - smoothCamDist.current) * (1 - Math.exp(-16 * d));
+      if (maxRayLen > 0.1) {
+        smoothCamPos.current.copy(lookTarget.current).addScaledVector(rayDir, smoothCamDist.current);
+      } else {
+        smoothCamPos.current.copy(desiredPosRef.current);
+      }
       camera.position.copy(smoothCamPos.current);
       camera.lookAt(lookTarget.current);
     }
