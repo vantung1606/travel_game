@@ -62,16 +62,6 @@ const ASSEMBLY_PILLAR_MAT = new THREE.MeshStandardMaterial({
   roughness: 0.72,
   envMapIntensity: 0.28,
 });
-const BALCONY_VINE_LEAF_MAT = new THREE.MeshStandardMaterial({
-  color: '#3F6334',
-  roughness: 0.9,
-  envMapIntensity: 0.25,
-});
-const BALCONY_BOUGAINVILLEA_MAT = new THREE.MeshStandardMaterial({
-  color: '#C8456A',
-  roughness: 0.78,
-  envMapIntensity: 0.25,
-});
 const ASSEMBLY_SIGN_MAT = new THREE.MeshStandardMaterial({
   color: '#7A1F16',
   roughness: 0.62,
@@ -129,8 +119,6 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
   const porchLanternMat = getPorchLanternMat(lanternColor || '#E11D48');
 
   const isAssemblyHall = spec.id === 'house-l3';
-  const hasBalconyFlowers =
-    floors === 2 && Boolean(hasBalcony) && (spec.id.endsWith('1') || spec.id.endsWith('4') || spec.id.endsWith('6'));
   const pillarMat = isAssemblyHall ? ASSEMBLY_PILLAR_MAT : woodMat;
 
   const halfH = height / 2;
@@ -196,8 +184,8 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
 
     const dummy = new THREE.Object3D();
     if (eaveCapsRef.current) {
-      const eaveY = floors === 1 ? 3.16 : height + 0.14;
-      const eaveZ = floors === 1 ? frontZ + 0.72 : slopeRun * 0.96;
+      const eaveY = height + 0.14;
+      const eaveZ = slopeRun * 0.96;
       for (let i = 0; i < eaveCapCount; i++) {
         const x = -roofWidth / 2 + 0.22 + (i * (roofWidth - 0.44)) / Math.max(1, eaveCapCount - 1);
         dummy.position.set(x, eaveY, eaveZ);
@@ -331,9 +319,14 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
 
-      {/* Main House Core Body + Stone Moss Wainscoting (Chân tường đá rêu) */}
-      <mesh position={[0, 1.85, -recessDepth / 2]} material={wallMat} castShadow receiveShadow>
-        <boxGeometry args={[width, 3.3, depth - recessDepth]} />
+      {/* Main House Core Body + Stone Moss Wainscoting (meets roof height cleanly on 1-story houses) */}
+      <mesh
+        position={[0, floors === 1 ? (height + 0.25) / 2 + 0.1 : 1.85, -recessDepth / 2]}
+        material={wallMat}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[width, floors === 1 ? height + 0.05 : 3.3, depth - recessDepth]} />
       </mesh>
       <mesh position={[0, 0.48, -recessDepth / 2]} material={wainscotMat} receiveShadow>
         <boxGeometry args={[width + 0.06, 0.54, depth - recessDepth + 0.06]} />
@@ -342,8 +335,12 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
       {/* Side Veranda Cheek Walls + Stone Base */}
       {[-width / 2 + 0.16, width / 2 - 0.16].map((sx, idx) => (
         <group key={idx} position={[sx, 0, frontZ - recessDepth / 2]}>
-          <mesh position={[0, 1.85, 0]} material={wallMat} receiveShadow>
-            <boxGeometry args={[0.32, 3.3, recessDepth]} />
+          <mesh
+            position={[0, floors === 1 ? (height + 0.25) / 2 + 0.1 : 1.85, 0]}
+            material={wallMat}
+            receiveShadow
+          >
+            <boxGeometry args={[0.32, floors === 1 ? height + 0.05 : 3.3, recessDepth]} />
           </mesh>
           <mesh position={[0, 0.48, 0]} material={wainscotMat} receiveShadow>
             <boxGeometry args={[0.36, 0.54, recessDepth + 0.06]} />
@@ -448,23 +445,6 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
               <instancedMesh ref={balusterRef} args={[undefined, undefined, 13]} material={warmWoodMat}>
                 <cylinderGeometry args={[0.028, 0.032, 0.72, 6]} />
               </instancedMesh>
-
-              {hasBalconyFlowers && (
-                <group position={[width * 0.28, 0.25, 0.12]}>
-                  <mesh position={[0, 0, 0]} material={BALCONY_VINE_LEAF_MAT}>
-                    <sphereGeometry args={[0.3, 7, 6]} />
-                  </mesh>
-                  <mesh position={[-0.25, -0.18, 0.04]} material={BALCONY_VINE_LEAF_MAT}>
-                    <sphereGeometry args={[0.22, 7, 6]} />
-                  </mesh>
-                  <mesh position={[0.08, 0.14, 0.1]} material={BALCONY_BOUGAINVILLEA_MAT}>
-                    <sphereGeometry args={[0.16, 6, 5]} />
-                  </mesh>
-                  <mesh position={[-0.22, -0.12, 0.12]} material={BALCONY_BOUGAINVILLEA_MAT}>
-                    <sphereGeometry args={[0.14, 6, 5]} />
-                  </mesh>
-                </group>
-              )}
             </group>
           )}
 
