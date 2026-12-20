@@ -8,6 +8,7 @@ import { HoiAnAlleyZone } from './HoiAnAlleyZone';
 import { HoiAnHouse } from './HoiAnHouse';
 import { HoiAnLantern } from './HoiAnLantern';
 import { HoiAnNpcs } from './HoiAnNpcs';
+import { HoiAnPerimeterWalls } from './HoiAnPerimeterWalls';
 import { HoiAnStreetLife } from './HoiAnStreetLife';
 import { HoiAnTree } from './HoiAnTree';
 import { LandmarkMarkers } from './LandmarkMarkers';
@@ -77,10 +78,11 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
         streetWidth={zone.streetWidth}
       />
 
-      {/* Landmarks: Chua Cau Bridge + Hoai Riverfront + Alleyway & Cafes + Street Life */}
+      {/* Landmarks: Chua Cau Bridge + Hoai Riverfront + Alleyway & Cafes + Street Life + Perimeter Walls */}
       <ChuaCauBridge position={[0, 0, -49.5]} />
       <HoaiRiverZone />
       <HoiAnAlleyZone />
+      <HoiAnPerimeterWalls />
       <HoiAnStreetLife />
 
       {/* NPCs & Tourism Interaction Beacons */}

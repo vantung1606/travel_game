@@ -91,11 +91,29 @@ export const HoiAnAlleyZone: React.FC = React.memo(() => {
         <RigidBody type="fixed" colliders={false}>
           {/* Alley & courtyard ground collider */}
           <CuboidCollider args={[9.5, 0.2, 5.5]} position={[-15, -0.2, 0]} />
+          {/* Narrow alley side walls (x = -6.8..-13.5) sealing gaps to adjacent houses */}
+          <CuboidCollider args={[3.5, 2.0, 0.25]} position={[-10.2, 2.0, 1.45]} />
+          <CuboidCollider args={[3.5, 2.0, 0.25]} position={[-10.2, 2.0, -1.45]} />
           {/* Courtyard back & side walls */}
           <CuboidCollider args={[0.3, 2.0, 6]} position={[-23.5, 2.0, 0]} />
-          <CuboidCollider args={[4.5, 2.0, 0.3]} position={[-18.5, 2.0, 4.8]} />
-          <CuboidCollider args={[4.5, 2.0, 0.3]} position={[-18.5, 2.0, -4.8]} />
+          <CuboidCollider args={[5.2, 2.0, 0.3]} position={[-18.5, 2.0, 4.8]} />
+          <CuboidCollider args={[5.2, 2.0, 0.3]} position={[-18.5, 2.0, -4.8]} />
         </RigidBody>
+
+        {/* Visual alley side walls with tiled coping */}
+        {[-1.45, 1.45].map((az, idx) => (
+          <group key={`alley-side-${idx}`} position={[-10.2, 0, az]}>
+            <mesh position={[0, 1.6, 0]} material={wallMat} receiveShadow>
+              <boxGeometry args={[7.0, 3.2, 0.32]} />
+            </mesh>
+            <mesh position={[0, 0.3, 0]} material={wainscotMat}>
+              <boxGeometry args={[7.04, 0.56, 0.36]} />
+            </mesh>
+            <mesh position={[0, 3.26, 0]} material={roofMat}>
+              <boxGeometry args={[7.1, 0.14, 0.52]} />
+            </mesh>
+          </group>
+        ))}
 
         {/* Alleyway cobblestone floor */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-14.5, 0.02, 0]} material={cobbleMat} receiveShadow>

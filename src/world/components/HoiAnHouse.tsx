@@ -303,9 +303,9 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
 
   return (
     <group name={spec.id} position={spec.position} rotation={[0, spec.rotationY, 0]}>
-      {/* Solid Physics Collider */}
+      {/* Solid Physics Collider (covers veranda pillars & steps cleanly) */}
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[width / 2, halfH + 0.5, depth / 2]} position={[0, halfH + 0.5, 0]} />
+        <CuboidCollider args={[width / 2 + 0.12, halfH + 1.2, depth / 2 + 0.15]} position={[0, halfH + 1.2, 0.05]} />
       </RigidBody>
 
       {/* Stepped Granite Foundation & Veranda Deck */}
