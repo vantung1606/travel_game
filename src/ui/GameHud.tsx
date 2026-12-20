@@ -7,6 +7,7 @@ import {
   Circle,
   Clock,
   Compass,
+  HelpCircle,
   LogOut,
   Map as MapIcon,
   MapPin,
@@ -42,6 +43,7 @@ interface GameHudProps {
   autoCycle: boolean;
   graphicsQuality: GraphicsQuality;
   showPerfHud: boolean;
+  showControlsHint: boolean;
   perfStats: PerformanceStats | null;
   telemetry: PlayerTelemetry | null;
   discoveredIds: string[];
@@ -59,6 +61,7 @@ interface GameHudProps {
   onToggleAutoCycle: () => void;
   onCycleQuality: () => void;
   onTogglePerfHud: () => void;
+  onToggleControlsHint: () => void;
   onExitToMenu: () => void;
 }
 
@@ -82,6 +85,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   autoCycle,
   graphicsQuality,
   showPerfHud,
+  showControlsHint,
   perfStats,
   telemetry,
   discoveredIds,
@@ -99,6 +103,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleAutoCycle,
   onCycleQuality,
   onTogglePerfHud,
+  onToggleControlsHint,
   onExitToMenu,
 }) => {
   const isFirstPerson = cameraMode === 'first-person';
@@ -210,6 +215,16 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span>
               Khám phá {discoveredIds.length}/{HOI_AN_LANDMARKS.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onToggleControlsHint}
+            title="Bật/tắt thanh hướng dẫn (Phím H)"
+          >
+            <HelpCircle size={15} />
+            <span>H</span>
           </button>
 
           <button
@@ -459,13 +474,15 @@ export const GameHud: React.FC<GameHudProps> = ({
       )}
 
       {/* Bottom Controls Hint */}
-      <div className="hud-bottom">
-        <div className="hud-hint-pill">
-          {telemetry?.pointerLocked
-            ? 'ESC: Mở khóa chuột • WASD: Di chuyển • E: Tương tác • V: Đổi góc nhìn • F3: Hiệu năng'
-            : 'Nhấp vào khung hình 3D để xoay camera • WASD để đi bộ • E để khám phá địa danh'}
+      {showControlsHint && (
+        <div className="hud-bottom">
+          <div className="hud-hint-pill">
+            {telemetry?.pointerLocked
+              ? 'ESC: Mở khóa chuột • WASD: Di chuyển • E: Tương tác • M: Bản đồ • V: Góc nhìn • H: Ẩn hướng dẫn'
+              : 'Nhấp màn hình để xoay camera • WASD: Đi bộ • E: Khám phá • M: Bản đồ • V: Góc nhìn'}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

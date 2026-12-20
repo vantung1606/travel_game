@@ -96,3 +96,12 @@ export function getQuestRewardBadge(discoveredCount: number, total: number): str
   return 'Chưa có huy hiệu';
 }
 
+
+export function getNextTourLandmark(discoveredIds: string[]): LandmarkSpec | null {
+  for (const lm of HOI_AN_LANDMARKS) {
+    if (!discoveredIds.includes(lm.id)) {
+      return lm;
+    }
+  }
+  return null;
+}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useKeyboardControls } from '@react-three/drei';
-import { CapsuleCollider, RapierRigidBody, RigidBody } from '@react-three/rapier';
+import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { CameraMode, PlayerTelemetry } from '../types/game';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -36,6 +36,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
 }) => {
   const bodyRef = useRef<RapierRigidBody>(null);
   const { camera, gl } = useThree();
+  const { rapier, world } = useRapier();
   const [, getKeys] = useKeyboardControls<ControlName>();
 
   const yawRef = useRef(0);
@@ -54,6 +55,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   const moveDirRef = useRef(new THREE.Vector3());
   const eyePosRef = useRef(new THREE.Vector3());
   const desiredPosRef = useRef(new THREE.Vector3());
+  const rayDirRef = useRef(new THREE.Vector3());
   const eulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
   const lastTelemetryRef = useRef<{ x: number; z: number; locked: boolean }>({
     x: spawnPosition[0],
@@ -179,11 +181,27 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       const camZ = pos.z + Math.cos(yawRef.current) * horizDist;
       const camY = Math.max(pos.y + 0.6, pos.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
 
-      const desiredPos = desiredPosRef.current.set(camX, camY, camZ);
-      smoothCamPos.current.lerp(desiredPos, Math.min(1, delta * 10));
-      camera.position.copy(smoothCamPos.current);
-
       lookTarget.current.set(pos.x, pos.y + 0.72, pos.z);
+      desiredPosRef.current.set(camX, camY, camZ);
+
+      // Camera collision check via Rapier raycast from player head toward camera
+      const rayDir = rayDirRef.current.copy(desiredPosRef.current).sub(lookTarget.current);
+      const maxRayLen = rayDir.length();
+      if (maxRayLen > 0.1) {
+        rayDir.divideScalar(maxRayLen);
+        const ray = new rapier.Ray(
+          { x: lookTarget.current.x, y: lookTarget.current.y, z: lookTarget.current.z },
+          { x: rayDir.x, y: rayDir.y, z: rayDir.z },
+        );
+        const hit = world.castRay(ray, maxRayLen, false, undefined, undefined, undefined, body);
+        if (hit && hit.timeOfImpact < maxRayLen) {
+          const safeDist = Math.max(0.75, hit.timeOfImpact - 0.35);
+          desiredPosRef.current.copy(lookTarget.current).addScaledVector(rayDir, safeDist);
+        }
+      }
+
+      smoothCamPos.current.lerp(desiredPosRef.current, Math.min(1, delta * 12));
+      camera.position.copy(smoothCamPos.current);
       camera.lookAt(lookTarget.current);
     }
 

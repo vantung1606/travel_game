@@ -7,6 +7,8 @@ interface TourismMapModalProps {
   playerPosition: Vec3;
   discoveredIds: string[];
   navTargetId: string | null;
+  tourGuideEnabled: boolean;
+  onEnableTourGuide: () => void;
   onSelectNavTarget: (landmark: LandmarkSpec) => void;
   onClearNavTarget: () => void;
   onClose: () => void;
@@ -23,6 +25,8 @@ export const TourismMapModal: React.FC<TourismMapModalProps> = ({
   playerPosition,
   discoveredIds,
   navTargetId,
+  tourGuideEnabled,
+  onEnableTourGuide,
   onSelectNavTarget,
   onClearNavTarget,
   onClose,
@@ -92,6 +96,18 @@ export const TourismMapModal: React.FC<TourismMapModalProps> = ({
 
             {/* Chua Cau Covered Bridge */}
             <rect x="164" y="112" width="32" height="36" fill="#7C2D12" stroke="#F5C451" strokeWidth="1" />
+
+            {/* Suggested Tour Route Path */}
+            <polyline
+              points={HOI_AN_LANDMARKS.map((lm) => {
+                const pt = worldToMap(lm.position[0], lm.position[2]);
+                return `${pt.mx},${pt.my}`;
+              }).join(' ')}
+              fill="none"
+              stroke="rgba(251, 191, 36, 0.35)"
+              strokeWidth="2"
+              strokeDasharray="4 4"
+            />
 
             {/* Navigation Line */}
             {navTargetId &&
@@ -234,7 +250,24 @@ export const TourismMapModal: React.FC<TourismMapModalProps> = ({
               <span style={{ color: '#F59E0B' }}>●</span> Chưa đến
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              {navTargetId && (
+              {!tourGuideEnabled && (
+                <button
+                  type="button"
+                  onClick={onEnableTourGuide}
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.2)',
+                    color: '#FCD34D',
+                    border: '1px solid rgba(245, 158, 11, 0.4)',
+                    borderRadius: 8,
+                    padding: '7px 12px',
+                    fontSize: 12.5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Theo tuyến gợi ý
+                </button>
+              )}
+              {(navTargetId || tourGuideEnabled) && (
                 <button
                   type="button"
                   onClick={onClearNavTarget}
@@ -248,7 +281,7 @@ export const TourismMapModal: React.FC<TourismMapModalProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Hủy dẫn đường
+                  Bỏ qua tuyến
                 </button>
               )}
               <button

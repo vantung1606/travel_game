@@ -27,7 +27,7 @@ import { TourismModal } from './ui/TourismModal';
 import type { NearbyInteractionTarget } from './world/components/LandmarkMarkers';
 import { PerformanceMonitor } from './world/components/PerformanceMonitor';
 import { WorldScene } from './world/components/WorldScene';
-import { HOI_AN_LANDMARKS } from './world/data/hoiAnLandmarks';
+import { HOI_AN_LANDMARKS, getNextTourLandmark } from './world/data/hoiAnLandmarks';
 import { HOI_AN_STREET_ZONE } from './world/data/hoiAnStreetZone';
 
 interface RootErrorBoundaryState {
@@ -84,8 +84,16 @@ export function App() {
   } | null>(null);
   const [activeNpcChat, setActiveNpcChat] = useState<NpcSpec | null>(null);
   const [showMapModal, setShowMapModal] = useState(false);
-  const [navTarget, setNavTarget] = useState<LandmarkSpec | null>(null);
+  const [customNavTarget, setCustomNavTarget] = useState<LandmarkSpec | null>(null);
+  const [tourGuideEnabled, setTourGuideEnabled] = useState(true);
+  const [showControlsHint, setShowControlsHint] = useState(true);
   const [souvenirCount, setSouvenirCount] = useState(0);
+
+  const activeNavTarget = useMemo(() => {
+    if (customNavTarget) return customNavTarget;
+    if (tourGuideEnabled) return getNextTourLandmark(discoveredIds);
+    return null;
+  }, [customNavTarget, discoveredIds, tourGuideEnabled]);
 
   const handleToggleMap = useCallback(() => {
     setShowMapModal((prev) => {
@@ -134,6 +142,9 @@ export function App() {
       } else if (e.code === 'KeyM' && !e.repeat && screenState === 'playing') {
         e.preventDefault();
         handleToggleMap();
+      } else if (e.code === 'KeyH' && !e.repeat && screenState === 'playing') {
+        e.preventDefault();
+        setShowControlsHint((prev) => !prev);
       } else if (e.code === 'Escape') {
         if (selectedLandmark) setSelectedLandmark(null);
         if (showMapModal) setShowMapModal(false);
@@ -278,16 +289,20 @@ export function App() {
           autoCycle={autoCycle}
           graphicsQuality={graphicsQuality}
           showPerfHud={showPerfHud}
+          showControlsHint={showControlsHint}
           perfStats={perfStats}
           telemetry={telemetry}
           discoveredIds={discoveredIds}
           nearbyTarget={nearbyTarget}
           activeNpcChat={activeNpcChat}
-          navTarget={navTarget}
+          navTarget={activeNavTarget}
           souvenirCount={souvenirCount}
           onBuySouvenir={() => setSouvenirCount((c) => c + 1)}
           onToggleMap={handleToggleMap}
-          onClearNavTarget={() => setNavTarget(null)}
+          onClearNavTarget={() => {
+            setCustomNavTarget(null);
+            setTourGuideEnabled(false);
+          }}
           onInteract={handleInteract}
           onCloseNpcChat={() => setActiveNpcChat(null)}
           onToggleCamera={handleToggleCamera}
@@ -295,6 +310,7 @@ export function App() {
           onToggleAutoCycle={handleToggleAutoCycle}
           onCycleQuality={handleCycleQuality}
           onTogglePerfHud={handleTogglePerfHud}
+          onToggleControlsHint={() => setShowControlsHint((prev) => !prev)}
           onExitToMenu={handleExitToMenu}
         />
       )}
@@ -319,12 +335,22 @@ export function App() {
             }
           }
           discoveredIds={discoveredIds}
-          navTargetId={navTarget?.id ?? null}
-          onSelectNavTarget={(lm) => {
-            setNavTarget(lm);
+          navTargetId={activeNavTarget?.id ?? null}
+          tourGuideEnabled={tourGuideEnabled}
+          onEnableTourGuide={() => {
+            setCustomNavTarget(null);
+            setTourGuideEnabled(true);
             setShowMapModal(false);
           }}
-          onClearNavTarget={() => setNavTarget(null)}
+          onSelectNavTarget={(lm) => {
+            setCustomNavTarget(lm);
+            setTourGuideEnabled(false);
+            setShowMapModal(false);
+          }}
+          onClearNavTarget={() => {
+            setCustomNavTarget(null);
+            setTourGuideEnabled(false);
+          }}
           onClose={() => setShowMapModal(false)}
         />
       )}
