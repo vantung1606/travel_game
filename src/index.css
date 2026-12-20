@@ -28,6 +28,19 @@ body,
   background: #1c1612;
 }
 
+/* Cinematic grade over the scene only; HUD remains crisp above it. */
+.game-viewport::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  content: '';
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(12, 8, 6, 0.2) 100%),
+    linear-gradient(180deg, rgba(255, 215, 168, 0.035), transparent 34%, rgba(8, 10, 18, 0.09));
+  mix-blend-mode: multiply;
+}
+
 /* ─── MAIN MENU ─── */
 .menu-backdrop {
   position: absolute;

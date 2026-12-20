@@ -122,16 +122,16 @@ export const NaturalLighting: React.FC<NaturalLightingProps> = React.memo(({
         intensity={initial.sunIntensity}
         color={initial.sunColor}
         castShadow={graphicsQuality !== 'low'}
-        shadow-mapSize-width={graphicsQuality === 'high' ? 1024 : 768}
-        shadow-mapSize-height={graphicsQuality === 'high' ? 1024 : 768}
+        shadow-mapSize-width={graphicsQuality === 'high' ? 1536 : 768}
+        shadow-mapSize-height={graphicsQuality === 'high' ? 1536 : 768}
         shadow-camera-near={1}
         shadow-camera-far={135}
         shadow-camera-left={-48}
         shadow-camera-right={48}
         shadow-camera-top={48}
         shadow-camera-bottom={-48}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.025}
+        shadow-bias={-0.00018}
+        shadow-normalBias={0.035}
       />
 
       {/* Fixed 4 warm street pointLights whose intensity scales smoothly at night (no shader recompile) */}

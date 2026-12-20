@@ -22,6 +22,7 @@ import { ExpandedRiverPark } from './ExpandedRiverPark';
 import { HoiAnAuthenticDecor } from './HoiAnAuthenticDecor';
 import { SkyAtmosphere3D } from './SkyAtmosphere3D';
 import { SurroundingWorldExpansion } from './SurroundingWorldExpansion';
+import { CinematicAtmosphere } from './CinematicAtmosphere';
 
 interface WorldSceneProps {
   zone: MapZoneConfig;
@@ -97,6 +98,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       <ExpandedRiverPark />
       <HoiAnAuthenticDecor />
       <SkyAtmosphere3D timeHoursRef={timeHoursRef} />
+      <CinematicAtmosphere timeHoursRef={timeHoursRef} graphicsQuality={graphicsQuality} />
       <SurroundingWorldExpansion />
 
       {/* NPCs & Tourism Interaction Beacons */}

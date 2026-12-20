@@ -222,7 +222,7 @@ export function App() {
           <Suspense fallback={<LoadingOverlay />}>
             <Canvas
               key={sceneKey}
-              shadows={graphicsQuality !== 'low'}
+              shadows={graphicsQuality === 'high' ? 'soft' : graphicsQuality !== 'low'}
               dpr={graphicsQuality === 'high' ? [1, 1.25] : [1, 1]}
               camera={{
                 fov: 62,
@@ -236,6 +236,10 @@ export function App() {
                 powerPreference: 'high-performance',
                 toneMapping: THREE.ACESFilmicToneMapping,
                 toneMappingExposure: 1.0,
+              }}
+              onCreated={({ gl }) => {
+                gl.outputColorSpace = THREE.SRGBColorSpace;
+                gl.shadowMap.type = THREE.PCFSoftShadowMap;
               }}
             >
               <AdaptiveDpr pixelated={false} />

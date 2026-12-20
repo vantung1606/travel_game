@@ -167,13 +167,18 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     }
     const nextVy = jump && isGrounded ? JUMP_VELOCITY : currentVel.y;
 
+    // Accelerate into the target velocity instead of snapping every physics tick.
+    // This removes the visibly robotic start/stop motion while preserving responsive controls.
+    const horizontalDamping = 1 - Math.exp(-(moving ? 18 : 12) * Math.min(delta, 0.05));
+    const targetX = moving ? moveDir.x : 0;
+    const targetZ = moving ? moveDir.z : 0;
     body.setLinvel(
       {
-        x: moving ? moveDir.x : THREE.MathUtils.lerp(currentVel.x, 0, Math.min(1, delta * 14)),
+        x: THREE.MathUtils.lerp(currentVel.x, targetX, horizontalDamping),
         y: nextVy,
-        z: moving ? moveDir.z : THREE.MathUtils.lerp(currentVel.z, 0, Math.min(1, delta * 14)),
+        z: THREE.MathUtils.lerp(currentVel.z, targetZ, horizontalDamping),
       },
-      true
+      true,
     );
 
     setIsMoving((prev) => (prev !== moving ? moving : prev));
@@ -201,7 +206,8 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       const camZ = sp.z + Math.cos(yawRef.current) * horizDist;
       const camY = Math.max(sp.y + 0.6, sp.y + 1.55 - Math.sin(pitchRef.current) * 2.1);
 
-      lookTarget.current.set(sp.x, sp.y + 0.72, sp.z);
+      // Let the vertical mouse look actually steer the third-person camera target.
+      lookTarget.current.set(sp.x, sp.y + 0.72 - Math.sin(pitchRef.current) * 1.8, sp.z);
       desiredPosRef.current.set(camX, camY, camZ);
 
       // Camera collision check via Rapier raycast from player head toward camera
