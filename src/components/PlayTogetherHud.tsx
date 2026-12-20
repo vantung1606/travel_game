@@ -56,6 +56,7 @@ export const PlayTogetherHud: React.FC = () => {
   const [activeModal, setActiveModal] = useState<'fish' | 'shop' | 'quests' | 'fun' | null>(null);
   const [photoMode, setPhotoMode] = useState(false);
   const [muted, setMuted] = useState(soundSystem.isMuted());
+  const [showQuickChat, setShowQuickChat] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
   const [spinText, setSpinText] = useState<string | null>(null);
 
@@ -276,29 +277,43 @@ export const PlayTogetherHud: React.FC = () => {
           >
             <Heart size={13} color="#FB7185" /> Nhảy
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowQuickChat((v) => !v)}
+            style={pillBtnStyle(showQuickChat ? '#0284C7' : '#1E293B')}
+            title="Mở Chat Nhanh"
+          >
+            💬 Chat
+          </button>
         </div>
 
-        {/* Row 2: Quick Chat Chips */}
-        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {QUICK_CHATS.map((msg) => (
-            <button
-              key={msg}
-              type="button"
-              onClick={() => playTogetherActions.sendQuickChat(msg)}
-              style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                color: '#E2E8F0',
-                border: '1px solid rgba(148,163,184,0.35)',
-                borderRadius: 999,
-                padding: '3px 9px',
-                fontSize: 11,
-                cursor: 'pointer',
-              }}
-            >
-              💬 {msg}
-            </button>
-          ))}
-        </div>
+        {/* Row 2: Quick Chat Chips (toggleable) */}
+        {showQuickChat && (
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {QUICK_CHATS.map((msg) => (
+              <button
+                key={msg}
+                type="button"
+                onClick={() => {
+                  playTogetherActions.sendQuickChat(msg);
+                  setShowQuickChat(false);
+                }}
+                style={{
+                  background: 'rgba(15, 23, 42, 0.75)',
+                  color: '#E2E8F0',
+                  border: '1px solid rgba(148,163,184,0.35)',
+                  borderRadius: 999,
+                  padding: '3px 9px',
+                  fontSize: 11,
+                  cursor: 'pointer',
+                }}
+              >
+                💬 {msg}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Row 3: Main Actions */}
         <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', justifyContent: 'flex-end' }}>

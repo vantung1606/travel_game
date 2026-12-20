@@ -262,16 +262,16 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(
 
         {/* VIP Title Nameplate above player head */}
         {visible && (
-          <Html position={[0, 1.98 + avatarOffsetY, 0]} center distanceFactor={10}>
+          <Html position={[0, 1.98 + avatarOffsetY, 0]} center distanceFactor={6}>
             <div
               style={{
-                background: 'rgba(15, 23, 42, 0.82)',
+                background: 'rgba(15, 23, 42, 0.78)',
                 color: titleSpec.color,
-                padding: '2px 9px',
+                padding: '2px 8px',
                 borderRadius: 999,
                 border: `1px solid ${titleSpec.color}`,
-                fontSize: 10,
-                fontWeight: 800,
+                fontSize: 9,
+                fontWeight: 700,
                 whiteSpace: 'nowrap',
                 pointerEvents: 'none',
               }}

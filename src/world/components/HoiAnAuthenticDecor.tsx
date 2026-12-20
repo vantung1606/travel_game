@@ -61,8 +61,8 @@ export const HoiAnAuthenticDecor: React.FC = React.memo(() => {
     for (let i = 0; i < 24; i++) {
       const z = 30 - i * 2.8;
       const side = i % 2 === 0 ? -1 : 1;
-      items.push({ x: side * 4.55, y: 2.95 + (i % 3) * 0.35, z, scale: 0.38 + (i % 3) * 0.08 });
-      items.push({ x: side * 4.35, y: 2.45 + (i % 2) * 0.3, z: z - 0.4, scale: 0.32 });
+      items.push({ x: side * 4.55, y: 2.95 + (i % 3) * 0.25, z, scale: 0.08 + (i % 3) * 0.025 });
+      items.push({ x: side * 4.35, y: 2.55 + (i % 2) * 0.2, z: z - 0.35, scale: 0.07 });
     }
     return items;
   }, []);
@@ -127,3 +127,4 @@ export const HoiAnAuthenticDecor: React.FC = React.memo(() => {
     </group>
   );
 });
+

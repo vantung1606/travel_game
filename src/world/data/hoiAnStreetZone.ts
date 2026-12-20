@@ -10,7 +10,7 @@ export const HOI_AN_STREET_ZONE: MapZoneConfig = {
   subtitle: 'Khu vực thử nghiệm • Kiến trúc nhà cổ tường vàng mái ngói',
   streetLength: 92,
   streetWidth: 8.4,
-  spawnPosition: [0, 1.4, 34],
+  spawnPosition: [0, 1.4, 28],
   buildings: [
     // ─── DÃY PHỐ BÊN TRÁI (x = -8.6) ───
     {
