@@ -16,17 +16,18 @@ const CANOPY_CARDS: Array<{
   rotY: number;
   rotX: number;
   scale: number;
-  isFlower?: boolean;
 }> = [
-  { pos: [0, 3.65, 0], rotY: 0, rotX: 0.15, scale: 1.2 },
-  { pos: [0, 3.65, 0], rotY: Math.PI / 3, rotX: -0.1, scale: 1.18 },
-  { pos: [0, 3.65, 0], rotY: (2 * Math.PI) / 3, rotX: 0.12, scale: 1.15 },
-  { pos: [-0.85, 3.25, 0.4], rotY: 0.4, rotX: 0.2, scale: 0.92 },
-  { pos: [-0.85, 3.25, 0.4], rotY: 1.9, rotX: -0.15, scale: 0.9 },
-  { pos: [0.9, 3.35, -0.3], rotY: -0.5, rotX: 0.18, scale: 0.95 },
-  { pos: [0.9, 3.35, -0.3], rotY: 1.1, rotX: -0.12, scale: 0.92 },
-  { pos: [0.15, 4.15, 0.15], rotY: 0.8, rotX: 0.25, scale: 0.95 },
-  { pos: [0.15, 4.15, 0.15], rotY: 2.3, rotX: -0.2, scale: 0.9 },
+  { pos: [0, 3.65, 0], rotY: 0, rotX: 0.15, scale: 1.28 },
+  { pos: [0, 3.65, 0], rotY: Math.PI / 3, rotX: -0.1, scale: 1.25 },
+  { pos: [0, 3.65, 0], rotY: (2 * Math.PI) / 3, rotX: 0.12, scale: 1.22 },
+  { pos: [-0.85, 3.25, 0.4], rotY: 0.4, rotX: 0.2, scale: 1.0 },
+  { pos: [-0.85, 3.25, 0.4], rotY: 1.9, rotX: -0.15, scale: 0.96 },
+  { pos: [0.9, 3.35, -0.3], rotY: -0.5, rotX: 0.18, scale: 1.02 },
+  { pos: [0.9, 3.35, -0.3], rotY: 1.1, rotX: -0.12, scale: 0.98 },
+  { pos: [0.15, 4.15, 0.15], rotY: 0.8, rotX: 0.25, scale: 1.0 },
+  { pos: [0.15, 4.15, 0.15], rotY: 2.3, rotX: -0.2, scale: 0.96 },
+  { pos: [-0.45, 3.55, -0.7], rotY: 1.4, rotX: 0.18, scale: 0.92 },
+  { pos: [0.55, 3.6, 0.72], rotY: 0.2, rotX: -0.18, scale: 0.92 },
 ];
 
 const FLOWER_CARDS: Array<{
@@ -34,10 +35,12 @@ const FLOWER_CARDS: Array<{
   rotY: number;
   scale: number;
 }> = [
-  { pos: [-0.75, 3.55, 0.65], rotY: 0.3, scale: 0.72 },
-  { pos: [0.75, 3.68, 0.52], rotY: 1.2, scale: 0.68 },
-  { pos: [0.1, 4.28, 0.2], rotY: 2.1, scale: 0.75 },
-  { pos: [-0.35, 3.9, -0.65], rotY: 0.9, scale: 0.68 },
+  { pos: [-0.75, 3.55, 0.65], rotY: 0.3, scale: 0.88 },
+  { pos: [0.75, 3.68, 0.52], rotY: 1.2, scale: 0.85 },
+  { pos: [0.1, 4.28, 0.2], rotY: 2.1, scale: 0.92 },
+  { pos: [-0.35, 3.9, -0.65], rotY: 0.9, scale: 0.85 },
+  { pos: [0.55, 3.25, -0.55], rotY: 1.7, scale: 0.8 },
+  { pos: [-0.95, 3.1, -0.15], rotY: 2.6, scale: 0.82 },
 ];
 
 export const HoiAnTree: React.FC<HoiAnTreeProps> = React.memo(({ spec }) => {

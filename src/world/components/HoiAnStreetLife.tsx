@@ -1,13 +1,17 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { Detailed } from '@react-three/drei';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Detailed, useGLTF } from '@react-three/drei';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
+import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
 import {
   createLeafClusterMaterial,
   getDarkWoodMaterial,
   getYinYangRoofMaterial,
 } from '../materials/hoiAnPbrMaterials';
 import { registerDynamicEmissive } from '../systems/dayNightCycle';
+
+const SHRUB_GLTF_URL = '/models/shrub_01/shrub_01.gltf';
+useGLTF.preload(SHRUB_GLTF_URL);
 
 const CANOPY_CLOTH_MAT = new THREE.MeshStandardMaterial({
   color: '#EAE0CC',
@@ -59,12 +63,18 @@ function InstancedBougainvilleaTrellises() {
 
   const spots = useMemo(
     () => [
+      { x: -4.95, y: 3.35, z: 27.5 },
+      { x: 4.95, y: 3.35, z: 27.0 },
       { x: -4.95, y: 3.35, z: 24.2 },
       { x: 4.95, y: 3.35, z: 23.8 },
       { x: -4.95, y: 3.35, z: 14.0 },
       { x: 4.95, y: 3.35, z: 13.5 },
+      { x: -4.95, y: 3.35, z: 3.2 },
+      { x: 4.95, y: 3.35, z: 2.8 },
       { x: -4.95, y: 3.35, z: -4.5 },
       { x: 4.95, y: 3.35, z: -5.2 },
+      { x: -4.95, y: 3.35, z: -15.5 },
+      { x: 4.95, y: 3.35, z: -16.0 },
       { x: -4.95, y: 3.35, z: -25.0 },
       { x: 4.95, y: 3.35, z: -25.8 },
     ],
@@ -290,6 +300,25 @@ export const HoiAnStreetLife: React.FC = React.memo(() => {
     <group name="hoi-an-street-life">
       {/* Giàn hoa giấy rủ dọc phố */}
       <InstancedBougainvilleaTrellises />
+
+      {/* Real Poly Haven CC0 Shrubs along Riverfront & Alley Entrance (LOD 20m) */}
+      {[
+        [-6.6, 0.14, 0.2],
+        [-6.6, 0.14, -3.1],
+        [-13.5, 0.04, -58.2],
+        [13.5, 0.04, -58.2],
+      ].map((sp, idx) => (
+        <group key={`real-shrub-${idx}`} position={sp as [number, number, number]}>
+          <Detailed distances={[0, 20]}>
+            <AssetErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <GltfModel url={SHRUB_GLTF_URL} scale={0.95} castShadow={false} receiveShadow />
+              </Suspense>
+            </AssetErrorBoundary>
+            <group />
+          </Detailed>
+        </group>
+      ))}
 
       {/* 3 Xe Xích Lô Hội An */}
       <HoiAnCyclo position={[-4.55, 0.14, 21.0]} rotationY={0.18} />

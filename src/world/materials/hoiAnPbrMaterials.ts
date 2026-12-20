@@ -585,38 +585,126 @@ export function getLanternGlowTexture(): THREE.CanvasTexture {
   return cachedGlowTexture;
 }
 
+function drawPointedLeaf(
+  ctx: CanvasRenderingContext2D,
+  length: number,
+  width: number,
+  baseColor: string,
+  tipColor: string,
+) {
+  const grad = ctx.createLinearGradient(0, 0, length, 0);
+  grad.addColorStop(0, baseColor);
+  grad.addColorStop(1, tipColor);
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(length * 0.45, -width, length, 0);
+  ctx.quadraticCurveTo(length * 0.45, width, 0, 0);
+  ctx.fill();
+
+  // Midrib & lateral veins
+  ctx.strokeStyle = 'rgba(220, 240, 190, 0.35)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(2, 0);
+  ctx.lineTo(length * 0.88, 0);
+  for (let v = 0.25; v <= 0.75; v += 0.22) {
+    ctx.moveTo(length * v, 0);
+    ctx.lineTo(length * (v + 0.14), -width * 0.45);
+    ctx.moveTo(length * v, 0);
+    ctx.lineTo(length * (v + 0.14), width * 0.45);
+  }
+  ctx.stroke();
+}
+
+function drawBougainvilleaBlossom(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  petalColors: [string, string, string],
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.random() * Math.PI * 2);
+  for (let p = 0; p < 3; p++) {
+    ctx.save();
+    ctx.rotate((p * Math.PI * 2) / 3);
+    ctx.fillStyle = petalColors[p % petalColors.length];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(11 * scale, -10 * scale, 22 * scale, -2 * scale);
+    ctx.quadraticCurveTo(13 * scale, 10 * scale, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 220, 235, 0.35)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(17 * scale, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Tiny cream-white inner flower tubes
+  ctx.fillStyle = '#FFF9E6';
+  for (let c = 0; c < 3; c++) {
+    const a = (c * Math.PI * 2) / 3 + 0.4;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 3.2 * scale, Math.sin(a) * 3.2 * scale, 2.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardMaterial {
-  const key = isFlower ? 'foliage:bougainvillea-alpha' : 'foliage:leaf-alpha';
+  const key = isFlower ? 'foliage:bougainvillea-alpha-v2' : 'foliage:leaf-alpha-v2';
   const cached = materialCache.get(key);
   if (cached) return cached;
 
-  const size = 256;
+  const size = 512;
   const [canvas, ctx] = createCanvas(size);
   ctx.clearRect(0, 0, size, size);
 
-  const count = isFlower ? 36 : 42;
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-    const dist = 16 + Math.random() * 68;
+  // Fine woody twigs radiating from center
+  ctx.strokeStyle = '#4B3624';
+  ctx.lineWidth = 3;
+  for (let b = 0; b < 7; b++) {
+    const a = (b / 7) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(size / 2, size / 2);
+    ctx.lineTo(size / 2 + Math.cos(a) * 165, size / 2 + Math.sin(a) * 165);
+    ctx.stroke();
+  }
+
+  // Detailed pointed leaves with veins
+  const leafCount = isFlower ? 42 : 68;
+  for (let i = 0; i < leafCount; i++) {
+    const angle = (i / leafCount) * Math.PI * 2 + Math.random() * 0.45;
+    const dist = 20 + Math.random() * 145;
     const x = size / 2 + Math.cos(angle) * dist;
     const y = size / 2 + Math.sin(angle) * dist;
-    const rx = isFlower ? 14 + Math.random() * 10 : 18 + Math.random() * 14;
-    const ry = isFlower ? 10 + Math.random() * 8 : 11 + Math.random() * 8;
+    const len = 38 + Math.random() * 26;
+    const wid = 13 + Math.random() * 8;
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle + Math.random() * 0.5);
-    if (isFlower) {
-      const cols = ['#D94678', '#E86A92', '#C03563', '#436B36'];
-      ctx.fillStyle = cols[i % cols.length];
-    } else {
-      const cols = ['#355E2B', '#447236', '#548442', '#2D5024'];
-      ctx.fillStyle = cols[i % cols.length];
-    }
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.rotate(angle + (Math.random() - 0.5) * 0.7);
+    const bases = ['#2D5224', '#39632D', '#437336'];
+    const tips = ['#548A42', '#649B4E', '#4A7D3B'];
+    drawPointedLeaf(ctx, len, wid, bases[i % bases.length], tips[i % tips.length]);
     ctx.restore();
+  }
+
+  // Detailed 3-petal bougainvillea blossoms
+  if (isFlower) {
+    for (let f = 0; f < 34; f++) {
+      const angle = (f / 34) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = 24 + Math.random() * 155;
+      const x = size / 2 + Math.cos(angle) * dist;
+      const y = size / 2 + Math.sin(angle) * dist;
+      const sc = 0.85 + Math.random() * 0.5;
+      drawBougainvilleaBlossom(ctx, x, y, sc, ['#D83B72', '#EC5E90', '#BE295C']);
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -625,9 +713,9 @@ export function createLeafClusterMaterial(isFlower = false): THREE.MeshStandardM
 
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
-    alphaTest: 0.35,
+    alphaTest: 0.38,
     side: THREE.DoubleSide,
-    roughness: 0.85,
+    roughness: 0.84,
     metalness: 0.0,
     envMapIntensity: 0.25,
   });
