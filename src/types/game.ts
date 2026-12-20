@@ -107,7 +107,7 @@ export interface LandmarkSpec {
   badgeTitle: string;
 }
 
-export type NpcRole = 'tourist' | 'local' | 'vendor';
+export type NpcRole = 'tourist' | 'local' | 'vendor' | 'kid';
 
 export interface NpcSpec {
   id: string;
@@ -118,6 +118,7 @@ export interface NpcSpec {
   shirtColor: string;
   pantsColor: string;
   hasHat: boolean;
+  height?: number;
   waypoints: Array<[number, number, number]>;
   speed: number;
 }

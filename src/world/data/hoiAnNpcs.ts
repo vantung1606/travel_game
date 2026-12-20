@@ -1,6 +1,7 @@
 import type { NpcSpec } from '../../types/game';
 
 export const HOI_AN_NPCS: NpcSpec[] = [
+  // ─── KHÁCH DU LỊCH ───
   {
     id: 'npc-tourist-1',
     name: 'Minh Anh',
@@ -10,6 +11,7 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#3B82F6',
     pantsColor: '#1E293B',
     hasHat: true,
+    height: 1.66,
     waypoints: [
       [-1.8, 0.02, 29],
       [-1.8, 0.02, 4],
@@ -27,6 +29,7 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#10B981',
     pantsColor: '#334155',
     hasHat: false,
+    height: 1.78,
     waypoints: [
       [1.5, 0.02, -38],
       [0.6, 0.56, -49.5],
@@ -44,6 +47,7 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#EC4899',
     pantsColor: '#475569',
     hasHat: true,
+    height: 1.64,
     waypoints: [
       [-8, 0.04, -58],
       [8, 0.04, -58],
@@ -53,6 +57,80 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     speed: 1.2,
   },
   {
+    id: 'npc-tourist-4',
+    name: 'Kenji',
+    role: 'tourist',
+    roleLabel: 'Du khách Nhật Bản',
+    greeting: 'Chùa Cầu có kiến trúc rất gần gũi với cầu cổ Nhật Bản, thật tuyệt vời!',
+    shirtColor: '#2563EB',
+    pantsColor: '#1E293B',
+    hasHat: false,
+    height: 1.74,
+    waypoints: [
+      [2.1, 0.02, 22],
+      [2.1, 0.02, -10],
+      [-1.2, 0.02, -26],
+      [1.9, 0.02, 8],
+    ],
+    speed: 1.3,
+  },
+
+  // ─── TRẺ EM / CON NÍT ───
+  {
+    id: 'npc-kid-1',
+    name: 'Bé Na',
+    role: 'kid',
+    roleLabel: 'Em nhỏ phố cổ',
+    greeting: 'Chú ơi, tối nay ở sông Hoài có thả đèn hoa đăng đẹp lắm đó!',
+    shirtColor: '#F59E0B',
+    pantsColor: '#0284C7',
+    hasHat: true,
+    height: 1.18,
+    waypoints: [
+      [-1.2, 0.02, 26],
+      [1.2, 0.02, 18],
+      [-0.8, 0.02, 12],
+      [-1.4, 0.02, 22],
+    ],
+    speed: 1.65,
+  },
+  {
+    id: 'npc-kid-2',
+    name: 'Bé Bin',
+    role: 'kid',
+    roleLabel: 'Em nhỏ đi dạo',
+    greeting: 'Cháu thích nhất là ngắm mấy chiếc thuyền gỗ trôi qua Chùa Cầu!',
+    shirtColor: '#0EA5E9',
+    pantsColor: '#334155',
+    hasHat: false,
+    height: 1.24,
+    waypoints: [
+      [-2.2, 0.04, -56],
+      [3.5, 0.04, -59],
+      [-4.0, 0.04, -60.5],
+    ],
+    speed: 1.55,
+  },
+  {
+    id: 'npc-kid-3',
+    name: 'Bé Bông',
+    role: 'kid',
+    roleLabel: 'Em nhỏ phố Hội',
+    greeting: 'Mẹ cháu bảo đèn lồng Hội An buổi tối sáng như sao trên trời luôn!',
+    shirtColor: '#F43F5E',
+    pantsColor: '#475569',
+    hasHat: true,
+    height: 1.2,
+    waypoints: [
+      [1.4, 0.02, -4],
+      [-1.4, 0.02, -14],
+      [1.0, 0.02, -22],
+    ],
+    speed: 1.6,
+  },
+
+  // ─── NGƯỜI DÂN ĐỊA PHƯƠNG ───
+  {
     id: 'npc-local-1',
     name: 'Chú Ba',
     role: 'local',
@@ -61,6 +139,7 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#D97706',
     pantsColor: '#292524',
     hasHat: true,
+    height: 1.72,
     waypoints: [
       [-4.9, 0.14, 30],
       [-4.9, 0.14, 8],
@@ -76,12 +155,47 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#8B5CF6',
     pantsColor: '#1E293B',
     hasHat: true,
+    height: 1.63,
     waypoints: [
       [4.9, 0.14, -8],
       [4.9, 0.14, -28],
     ],
     speed: 0.9,
   },
+  {
+    id: 'npc-local-3',
+    name: 'Bác Năm',
+    role: 'local',
+    roleLabel: 'Bô lão phố cổ',
+    greeting: 'Ngõ Cà Phê Cổ ngay bên trái có không gian yên tĩnh và tách cà phê phin đậm đà lắm.',
+    shirtColor: '#78350F',
+    pantsColor: '#1C1917',
+    hasHat: false,
+    height: 1.7,
+    waypoints: [
+      [-13.5, 0.02, -1.45],
+      [-7.2, 0.02, -1.45],
+    ],
+    speed: 0.85,
+  },
+  {
+    id: 'npc-local-4',
+    name: 'Cô Mai',
+    role: 'local',
+    roleLabel: 'Người dân ven sông',
+    greeting: 'Chiều mát ra bờ sông Hoài hóng gió và ngắm thuyền hoa đăng là thích nhất.',
+    shirtColor: '#0D9488',
+    pantsColor: '#1E293B',
+    hasHat: true,
+    height: 1.64,
+    waypoints: [
+      [-12, 0.04, -60],
+      [0, 0.04, -60],
+    ],
+    speed: 0.95,
+  },
+
+  // ─── NGƯỜI BÁN HÀNG ───
   {
     id: 'npc-vendor-1',
     name: 'Cô Hoa (Cao Lầu)',
@@ -91,6 +205,7 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#DC2626',
     pantsColor: '#1F2937',
     hasHat: true,
+    height: 1.65,
     waypoints: [[5.6, 0.14, 4.5]],
     speed: 0,
   },
@@ -103,8 +218,21 @@ export const HOI_AN_NPCS: NpcSpec[] = [
     shirtColor: '#B45309',
     pantsColor: '#27272A',
     hasHat: true,
+    height: 1.73,
     waypoints: [[-5.6, 0.14, 15.5]],
     speed: 0,
   },
+  {
+    id: 'npc-vendor-3',
+    name: 'Cô Sáu (Hoa Đăng)',
+    role: 'vendor',
+    roleLabel: 'Người bán hoa đăng',
+    greeting: 'Mua một chiếc đèn hoa đăng thả xuống dòng sông Hoài cầu bình an đi con!',
+    shirtColor: '#BE185D',
+    pantsColor: '#1F2937',
+    hasHat: true,
+    height: 1.64,
+    waypoints: [[7.4, 0.04, -62.2]],
+    speed: 0,
+  },
 ];
-

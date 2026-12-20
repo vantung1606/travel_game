@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 const textureLoader = new THREE.TextureLoader();
@@ -133,13 +133,13 @@ export function getHoiAnWallMaterial(baseHex = '#CFA04E'): THREE.MeshStandardMat
 
   const photoMat = new THREE.MeshStandardMaterial({
     color: paletteHex,
-    map: loadPhotoTexture('/textures/damaged_plaster/Diffuse.jpg', 2, 1.5, true),
-    normalMap: loadPhotoTexture('/textures/damaged_plaster/nor_gl.jpg', 2, 1.5, false),
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: loadPhotoTexture('/textures/damaged_plaster/Rough.jpg', 2, 1.5, false),
-    roughness: 0.92,
+    map: loadPhotoTexture('/textures/smooth_plaster/Diffuse.jpg', 2, 1.5, true),
+    normalMap: loadPhotoTexture('/textures/smooth_plaster/nor_gl.jpg', 2, 1.5, false),
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    roughnessMap: loadPhotoTexture('/textures/smooth_plaster/Rough.jpg', 2, 1.5, false),
+    roughness: 0.9,
     metalness: 0.0,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.24,
   });
   materialCache.set(key, photoMat);
   return photoMat;

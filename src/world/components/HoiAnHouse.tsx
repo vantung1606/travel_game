@@ -461,7 +461,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
             </mesh>
           </group>
 
-          {/* Upper Floor Windows with Molded Lime Plaster Surrounds */}
+          {/* Upper Floor Windows with Molded Lime Plaster Surrounds & Window Awning */}
           {[-width * 0.25, width * 0.25].map((wx, idx) => (
             <group key={idx} position={[wx, 1.05, frontZ + 0.02]}>
               <mesh position={[0, 0, -0.01]} material={WINDOW_TRIM_MAT}>
@@ -476,6 +476,10 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
               <mesh position={[0, -0.8, 0.06]} material={stoneMat}>
                 <boxGeometry args={[1.48, 0.11, 0.22]} />
               </mesh>
+              {/* Small tiled window awning */}
+              <mesh position={[0, 0.86, 0.18]} rotation={[0.45, 0, 0]} material={roofMat}>
+                <boxGeometry args={[1.56, 0.06, 0.42]} />
+              </mesh>
             </group>
           ))}
 
@@ -485,7 +489,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         </group>
       )}
 
-      {/* Pitched Roof Base Deck & Stepped Hoi An Gable Parapets */}
+      {/* Pitched Roof Base Deck with Clean Eave Fascia & Ornate Ridge */}
       <group position={[0, height + 0.2, 0]}>
         <mesh position={[0, roofHeight / 2, slopeRun / 2]} rotation={[roofPitch, 0, 0]} material={roofMat} castShadow receiveShadow>
           <boxGeometry args={[roofWidth, 0.12, slopeLen]} />
@@ -494,26 +498,21 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
           <boxGeometry args={[roofWidth, 0.12, slopeLen]} />
         </mesh>
 
-        {[-width / 2 + 0.08, width / 2 - 0.08].map((gx, idx) => (
-          <group key={`gable-wall-${idx}`} position={[gx, 0, 0]}>
-            <mesh position={[0, roofHeight * 0.42, 0]} material={wallMat} receiveShadow>
-              <boxGeometry args={[0.24, roofHeight * 0.85, depth + 0.35]} />
-            </mesh>
-            <mesh position={[0, roofHeight * 0.92, 0]} material={wallMat}>
-              <boxGeometry args={[0.26, roofHeight * 0.35, depth * 0.56]} />
-            </mesh>
-            <mesh position={[0, roofHeight * 1.14, 0]} material={stoneMat}>
-              <boxGeometry args={[0.3, 0.12, depth * 0.58]} />
-            </mesh>
-          </group>
-        ))}
+        {/* Wooden Eave Fascia Trim along front overhang */}
+        <mesh position={[0, 0.02, slopeRun * 0.96]} material={woodMat}>
+          <boxGeometry args={[roofWidth, 0.14, 0.08]} />
+        </mesh>
 
+        {/* Ornate Stepped Ridge Beam (Bờ nóc) + End Finials */}
         <mesh position={[0, roofHeight + 0.06, 0]} material={roofMat} castShadow>
           <boxGeometry args={[roofWidth + 0.1, 0.24, 0.26]} />
         </mesh>
+        <mesh position={[0, roofHeight + 0.22, 0]} material={WINDOW_TRIM_MAT}>
+          <boxGeometry args={[1.2, 0.12, 0.18]} />
+        </mesh>
         {[-roofWidth / 2, roofWidth / 2].map((fx, idx) => (
-          <mesh key={idx} position={[fx, roofHeight + 0.22, 0]} rotation={[0, 0, idx === 0 ? 0.28 : -0.28]} material={stoneMat}>
-            <boxGeometry args={[0.24, 0.26, 0.3]} />
+          <mesh key={idx} position={[fx, roofHeight + 0.2, 0]} rotation={[0, 0, idx === 0 ? 0.25 : -0.25]} material={stoneMat}>
+            <boxGeometry args={[0.22, 0.22, 0.28]} />
           </mesh>
         ))}
       </group>

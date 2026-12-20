@@ -17,18 +17,22 @@ const STALL_LANTERN_MAT = new THREE.MeshStandardMaterial({
 });
 registerDynamicEmissive(STALL_LANTERN_MAT, 0.15, 1.35);
 
-const MAX_ACTIVE_NPC_DIST_SQ = 45 * 45;
+const MAX_ACTIVE_NPC_DIST_SQ = 40 * 40;
 
 function pickNpcModel(spec: NpcSpec): { url: string; stripPrefix: boolean; height: number } {
   if (
     spec.id === 'npc-tourist-1' ||
     spec.id === 'npc-tourist-3' ||
     spec.id === 'npc-local-2' ||
-    spec.id === 'npc-vendor-1'
+    spec.id === 'npc-local-4' ||
+    spec.id === 'npc-vendor-1' ||
+    spec.id === 'npc-vendor-3' ||
+    spec.id === 'npc-kid-1' ||
+    spec.id === 'npc-kid-3'
   ) {
-    return { url: '/models/characters/Michelle.glb', stripPrefix: false, height: 1.66 };
+    return { url: '/models/characters/Michelle.glb', stripPrefix: false, height: spec.height ?? 1.66 };
   }
-  return { url: '/models/characters/readyplayer.me.glb', stripPrefix: true, height: 1.74 };
+  return { url: '/models/characters/readyplayer.me.glb', stripPrefix: true, height: spec.height ?? 1.74 };
 }
 
 interface NpcAgentProps {
