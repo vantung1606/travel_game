@@ -114,11 +114,11 @@ function buildNormalMapFromHeight(
 
 function normalizeHoiAnWallTint(baseHex: string): string {
   const num = parseInt(baseHex.replace('#', ''), 16);
-  if (Number.isNaN(num)) return '#D9A443';
+  if (Number.isNaN(num)) return '#E2AF42';
   const r = (num >> 16) & 255;
-  if (r >= 224) return '#E2B354'; // VÃ ng máº­t ong sÃ¡ng
-  if (r >= 212) return '#D9A443'; // VÃ ng nghá»‡ Há»™i An Ä‘áº·c trÆ°ng
-  return '#CFA04A'; // VÃ ng vÃ´i cá»• tráº§m
+  if (r >= 224) return '#EBC055';
+  if (r >= 212) return '#E0AC40';
+  return '#D49E38';
 }
 
 /**
@@ -201,14 +201,14 @@ export function getCobbleStreetMaterial(): THREE.MeshStandardMaterial {
   if (cached) return cached;
 
   const photoMat = new THREE.MeshStandardMaterial({
-    color: '#D8D2C8',
-    map: loadPhotoTexture('/textures/cobblestone_02/Diffuse.jpg', 4, 24, true),
-    normalMap: loadPhotoTexture('/textures/cobblestone_02/nor_gl.jpg', 4, 24, false),
-    normalScale: new THREE.Vector2(0.8, 0.8),
-    roughnessMap: loadPhotoTexture('/textures/cobblestone_02/Rough.jpg', 4, 24, false),
-    roughness: 0.84,
+    color: '#CCC5B8',
+    map: loadPhotoTexture('/textures/cobblestone_02/Diffuse.jpg', 7, 42, true),
+    normalMap: loadPhotoTexture('/textures/cobblestone_02/nor_gl.jpg', 7, 42, false),
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: loadPhotoTexture('/textures/cobblestone_02/Rough.jpg', 7, 42, false),
+    roughness: 0.86,
     metalness: 0.02,
-    envMapIntensity: 0.3,
+    envMapIntensity: 0.28,
   });
   materialCache.set(key, photoMat);
   return photoMat;
@@ -497,6 +497,71 @@ export function getWainscotStoneMaterial(): THREE.MeshStandardMaterial {
     roughness: 0.9,
     metalness: 0.02,
     envMapIntensity: 0.24,
+  });
+
+  materialCache.set(key, mat);
+  return mat;
+}
+
+/**
+ * Mắt cửa Hội An (Môn Trâm): họa tiết âm dương chạm gỗ tròn + dải lụa đỏ.
+ */
+export function getMatCuaMaterial(): THREE.MeshStandardMaterial {
+  const key = 'ornament:mat-cua';
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [canvas, ctx] = createCanvas(size);
+  const cx = size / 2;
+  const cy = size / 2;
+
+  ctx.fillStyle = '#3B1E10';
+  ctx.fillRect(0, 0, size, size);
+
+  // Outer carved wooden rim
+  ctx.strokeStyle = '#D4A13E';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Yin-Yang center emblem
+  ctx.fillStyle = '#EFE6D5';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, -Math.PI / 2, Math.PI / 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#24140D';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, Math.PI / 2, (3 * Math.PI) / 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#EFE6D5';
+  ctx.beginPath();
+  ctx.arc(cx, cy - 37, 37, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#24140D';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 37, 37, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#24140D';
+  ctx.beginPath();
+  ctx.arc(cx, cy - 37, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#EFE6D5';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 37, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: configureTexture(canvas, 1, 1, true),
+    roughness: 0.65,
+    metalness: 0.08,
+    envMapIntensity: 0.25,
   });
 
   materialCache.set(key, mat);

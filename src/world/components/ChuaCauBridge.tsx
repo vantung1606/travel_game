@@ -171,15 +171,23 @@ export const ChuaCauBridge: React.FC<ChuaCauBridgeProps> = React.memo(
           )),
         )}
 
-        {/* Covered Bridge Roof & Ridge */}
+        {/* Covered Bridge Curved Vietnamese Pagoda Roof (2-stage curved slope) */}
         <group position={[0, 3.72, 0]}>
-          <mesh position={[-1.45, 0.55, 0]} rotation={[0, 0, 0.44]} material={roofMat} castShadow receiveShadow>
-            <boxGeometry args={[3.3, 0.14, 11.8]} />
+          {/* Upper steeper slopes */}
+          <mesh position={[-0.9, 0.85, 0]} rotation={[0, 0, 0.54]} material={roofMat} castShadow receiveShadow>
+            <boxGeometry args={[2.1, 0.14, 11.8]} />
           </mesh>
-          <mesh position={[1.45, 0.55, 0]} rotation={[0, 0, -0.44]} material={roofMat} castShadow receiveShadow>
-            <boxGeometry args={[3.3, 0.14, 11.8]} />
+          <mesh position={[0.9, 0.85, 0]} rotation={[0, 0, -0.54]} material={roofMat} castShadow receiveShadow>
+            <boxGeometry args={[2.1, 0.14, 11.8]} />
           </mesh>
-          <mesh position={[0, 1.24, 0]} material={roofMat} castShadow>
+          {/* Lower sweeping curved eaves */}
+          <mesh position={[-2.3, 0.2, 0]} rotation={[0, 0, 0.22]} material={roofMat} receiveShadow>
+            <boxGeometry args={[1.4, 0.12, 12.1]} />
+          </mesh>
+          <mesh position={[2.3, 0.2, 0]} rotation={[0, 0, -0.22]} material={roofMat} receiveShadow>
+            <boxGeometry args={[1.4, 0.12, 12.1]} />
+          </mesh>
+          <mesh position={[0, 1.38, 0]} material={roofMat} castShadow>
             <boxGeometry args={[0.32, 0.24, 12.0]} />
           </mesh>
           {[-5.65, 5.65].map((gz, idx) => (

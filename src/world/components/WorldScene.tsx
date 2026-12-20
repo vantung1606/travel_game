@@ -1,4 +1,4 @@
-import React, { Suspense, useRef } from 'react';
+import React, { Suspense, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { GraphicsQuality, MapZoneConfig } from '../../types/game';
 import { AssetErrorBoundary, GltfModel } from '../../utils/gltfAssetLoader';
@@ -23,6 +23,32 @@ interface WorldSceneProps {
   activeChatNpcId: string | null;
   onNearbyChange: (target: NearbyInteractionTarget) => void;
   onAssetError?: (error: Error) => void;
+}
+
+const LANTERN_WIRE_ZS = [22, 10, -2, -14, -25];
+const WIRE_MAT = new THREE.MeshStandardMaterial({ color: '#1C1917', roughness: 0.9 });
+
+function StreetLanternCables() {
+  const cableGeos = useMemo(() => {
+    return LANTERN_WIRE_ZS.map((z) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.95, 4.75, z),
+        new THREE.Vector3(-2.2, 4.55, z),
+        new THREE.Vector3(0, 4.72, z),
+        new THREE.Vector3(2.2, 4.55, z),
+        new THREE.Vector3(4.95, 4.75, z),
+      ]);
+      return new THREE.TubeGeometry(curve, 16, 0.014, 5, false);
+    });
+  }, []);
+
+  return (
+    <group name="lantern-catenary-wires">
+      {cableGeos.map((geo, idx) => (
+        <mesh key={`wire-${idx}`} geometry={geo} material={WIRE_MAT} />
+      ))}
+    </group>
+  );
 }
 
 export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
@@ -74,6 +100,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       {zone.lanterns.map((lantern) => (
         <HoiAnLantern key={lantern.id} spec={lantern} />
       ))}
+      <StreetLanternCables />
 
       {/* Extensible slot for external GLB/GLTF models with safe Suspense + ErrorBoundary */}
       {zone.externalModels?.map((model) => (

@@ -40,11 +40,12 @@ const CANOPY_CLUSTERS: Array<{
   scale: [number, number, number];
   matIdx: number;
 }> = [
-  { pos: [0, 3.65, 0], scale: [1.25, 0.9, 1.2], matIdx: 0 },
-  { pos: [-0.85, 3.25, 0.45], scale: [0.95, 0.72, 0.88], matIdx: 1 },
-  { pos: [0.92, 3.35, -0.35], scale: [0.92, 0.75, 0.98], matIdx: 2 },
-  { pos: [0.25, 4.05, 0.45], scale: [0.85, 0.72, 0.85], matIdx: 1 },
-  { pos: [-0.35, 3.9, -0.55], scale: [0.88, 0.68, 0.86], matIdx: 3 },
+  { pos: [0, 3.65, 0], scale: [1.55, 0.48, 1.45], matIdx: 0 },
+  { pos: [-0.95, 3.3, 0.45], scale: [1.15, 0.44, 1.05], matIdx: 1 },
+  { pos: [0.95, 3.38, -0.35], scale: [1.12, 0.46, 1.15], matIdx: 2 },
+  { pos: [0.25, 4.1, 0.35], scale: [1.05, 0.42, 1.05], matIdx: 1 },
+  { pos: [-0.35, 3.95, -0.5], scale: [1.08, 0.42, 1.04], matIdx: 3 },
+  { pos: [0.05, 4.38, -0.05], scale: [0.78, 0.36, 0.78], matIdx: 2 },
 ];
 
 const BLOSSOM_CLUSTERS: Array<{

@@ -6,6 +6,7 @@ import type { BuildingSpec } from '../../types/game';
 import {
   getDarkWoodMaterial,
   getHoiAnWallMaterial,
+  getMatCuaMaterial,
   getStonePlinthMaterial,
   getTraditionalDoorMaterial,
   getWainscotStoneMaterial,
@@ -114,6 +115,7 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
   const woodMat = getDarkWoodMaterial('dark');
   const warmWoodMat = getDarkWoodMaterial('warm');
   const doorMat = getTraditionalDoorMaterial();
+  const matCuaMat = getMatCuaMaterial();
   const stoneMat = getStonePlinthMaterial();
   const wainscotMat = getWainscotStoneMaterial();
   const porchLanternMat = getPorchLanternMat(lanternColor || '#E11D48');
@@ -391,6 +393,18 @@ export const HoiAnHouse: React.FC<HoiAnHouseProps> = React.memo(({ spec }) => {
         <mesh position={[0, -0.05, -0.04]} material={INTERIOR_GLOW_MAT}>
           <planeGeometry args={[width * 0.5, 2.6]} />
         </mesh>
+
+        {/* Iconic Hoi An "Mắt Cửa" (Door Eyes) above main doorway */}
+        {[-width * 0.22, width * 0.22].map((mx, idx) => (
+          <group key={`mat-cua-${idx}`} position={[mx, 1.38, 0.11]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} material={matCuaMat}>
+              <cylinderGeometry args={[0.14, 0.14, 0.04, 14]} />
+            </mesh>
+            <mesh position={[0, -0.18, 0]} material={TASSEL_MAT}>
+              <boxGeometry args={[0.035, 0.18, 0.015]} />
+            </mesh>
+          </group>
+        ))}
       </group>
 
       {/* Traditional Carved Wooden Signboard */}
