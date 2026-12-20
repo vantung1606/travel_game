@@ -16,6 +16,8 @@ import { LandmarkMarkers } from './LandmarkMarkers';
 import type { NearbyInteractionTarget } from './LandmarkMarkers';
 import { NaturalLighting } from './NaturalLighting';
 import { StreetEnvironment } from './StreetEnvironment';
+import { InteractiveWorldProps } from './InteractiveWorldProps';
+import { WeatherAndEffects } from './WeatherAndEffects';
 
 interface WorldSceneProps {
   zone: MapZoneConfig;
@@ -86,6 +88,8 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       <HoiAnPerimeterWalls />
       <HoiAnStreetLife />
       <FishingAndPetSystem />
+      <InteractiveWorldProps />
+      <WeatherAndEffects />
 
       {/* NPCs & Tourism Interaction Beacons */}
       <HoiAnNpcs activeChatNpcId={activeChatNpcId} npcPosRegistry={npcPosRegistry} />

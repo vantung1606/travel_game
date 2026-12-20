@@ -232,6 +232,7 @@ export function App() {
               }}
               gl={{
                 antialias: true,
+                preserveDrawingBuffer: true,
                 powerPreference: 'high-performance',
                 toneMapping: THREE.ACESFilmicToneMapping,
                 toneMappingExposure: 1.0,

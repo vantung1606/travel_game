@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CharacterVariantId } from '../types/game';
+import { soundSystem } from './soundSystem';
 
 export type FishRarity = 'common' | 'rare' | 'legendary';
 
@@ -52,6 +53,82 @@ export const ROD_CATALOG: RodSpec[] = [
   { id: 'carbon', name: 'Cần Carbon Nhẹ', price: 100, rareBonus: 0.14 },
   { id: 'dragon', name: 'Cần Rồng Vàng', price: 260, rareBonus: 0.3 },
 ];
+
+export type VehicleId = 'none' | 'skateboard' | 'bicycle' | 'scooter';
+
+export interface VehicleSpec {
+  id: Exclude<VehicleId, 'none'>;
+  name: string;
+  price: number;
+  speedMultiplier: number;
+  emoji: string;
+}
+
+export const VEHICLE_CATALOG: VehicleSpec[] = [
+  { id: 'skateboard', name: 'Ván Trượt Phố Cổ', price: 0, speedMultiplier: 1.45, emoji: '🛹' },
+  { id: 'bicycle', name: 'Xe Đạp Cổ Hội An', price: 140, speedMultiplier: 1.75, emoji: '🚲' },
+  { id: 'scooter', name: 'Xe Máy Điện Mini', price: 320, speedMultiplier: 2.1, emoji: '🛵' },
+];
+
+export type FoodId = 'none' | 'nuoc-mot' | 'banh-mi' | 'cao-lau';
+
+export interface FoodSpec {
+  id: Exclude<FoodId, 'none'>;
+  name: string;
+  price: number;
+  emoji: string;
+  buffSeconds: number;
+}
+
+export const FOOD_CATALOG: FoodSpec[] = [
+  { id: 'nuoc-mot', name: 'Nước Mót Thảo Mộc', price: 25, emoji: '🥤', buffSeconds: 20 },
+  { id: 'banh-mi', name: 'Bánh Mì Phượng', price: 35, emoji: '🥖', buffSeconds: 25 },
+  { id: 'cao-lau', name: 'Cao Lầu Hội An', price: 50, emoji: '🍜', buffSeconds: 35 },
+];
+
+export interface FurnitureSpec {
+  id: string;
+  name: string;
+  price: number;
+  emoji: string;
+}
+
+export const FURNITURE_CATALOG: FurnitureSpec[] = [
+  { id: 'tea-table', name: 'Bàn Trà Gỗ Hội An', price: 90, emoji: '🪑' },
+  { id: 'garden-lantern', name: 'Đèn Lồng Sân Vườn', price: 75, emoji: '🏮' },
+  { id: 'bougainvillea-pot', name: 'Chậu Hoa Giấy Ngũ Sắc', price: 85, emoji: '🌺' },
+  { id: 'fish-tank', name: 'Bể Cá Mini Sông Hoài', price: 180, emoji: '🐠' },
+];
+
+export interface WorldChestSpot {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  opened: boolean;
+}
+
+export interface GoldenLanternSpot {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  collected: boolean;
+}
+
+export interface ReleasedHoaDang {
+  id: string;
+  x: number;
+  z: number;
+  createdAt: number;
+}
+
+export interface PhotoAlbumItem {
+  id: string;
+  dataUrl: string;
+  filter: string;
+  createdAt: number;
+}
 
 export type PetId = 'none' | 'shiba' | 'cat' | 'turtle';
 
@@ -108,6 +185,7 @@ export interface DailyQuest {
 
 export interface PlayTogetherState {
   stars: number;
+  gems: number;
   fishBag: Array<{ uid: string; speciesId: string }>;
   caughtCounts: Record<string, number>;
   bugBag: Array<{ uid: string; speciesId: string }>;
@@ -122,6 +200,26 @@ export interface PlayTogetherState {
   equippedVariant: CharacterVariantId;
   hasHat: boolean;
   skateboardActive: boolean;
+  vehicle: VehicleId;
+  ownedVehicles: Array<Exclude<VehicleId, 'none'>>;
+  heldFood: FoodId;
+  foodBuffUntil: number;
+  foodCounts: Record<string, number>;
+  ownedFurniture: string[];
+  placedFurniture: string[];
+  worldChests: WorldChestSpot[];
+  nearbyChestId: string | null;
+  goldenLanterns: GoldenLanternSpot[];
+  nearbyLanternId: string | null;
+  releasedHoaDangs: ReleasedHoaDang[];
+  nearBoatDock: boolean;
+  rainEnabled: boolean;
+  fireworksTrigger: number;
+  quickChatBubble: string | null;
+  netSwingAt: number;
+  photoAlbum: PhotoAlbumItem[];
+  luckySpinReadyAt: number;
+  quizSolvedCount: number;
   giftReadyAt: number;
   activeEmote: EmoteId;
   fishingPhase: FishingPhase;
@@ -132,6 +230,22 @@ export interface PlayTogetherState {
 }
 
 const SAVE_KEY = 'hoi_an_play_together_v2';
+
+const DEFAULT_CHESTS: WorldChestSpot[] = [
+  { id: 'chest-1', x: -7.5, y: 0.02, z: 22.0, opened: false },
+  { id: 'chest-2', x: 7.5, y: 0.02, z: 12.0, opened: false },
+  { id: 'chest-3', x: -11.5, y: 0.02, z: -20.0, opened: false },
+  { id: 'chest-4', x: 8.5, y: 0.02, z: -48.0, opened: false },
+  { id: 'chest-5', x: -12.0, y: 0.02, z: -56.0, opened: false },
+];
+
+const DEFAULT_GOLDEN_LANTERNS: GoldenLanternSpot[] = [
+  { id: 'gl-1', x: -6.2, y: 1.2, z: 27.5, collected: false },
+  { id: 'gl-2', x: 6.4, y: 1.2, z: 6.5, collected: false },
+  { id: 'gl-3', x: -8.8, y: 1.2, z: -12.0, collected: false },
+  { id: 'gl-4', x: 6.2, y: 1.2, z: -32.0, collected: false },
+  { id: 'gl-5', x: 0.0, y: 1.3, z: -61.5, collected: false },
+];
 
 const DEFAULT_BUGS: WorldBugSpot[] = [
   { uid: 'bug-1', speciesId: 'buom-pho', x: -4.4, y: 1.4, z: 24.5, active: true },
@@ -161,6 +275,7 @@ function loadInitial(): PlayTogetherState {
   }
   return {
     stars: typeof saved.stars === 'number' ? saved.stars : 150,
+    gems: typeof saved.gems === 'number' ? saved.gems : 5,
     fishBag: Array.isArray(saved.fishBag) ? saved.fishBag : [],
     caughtCounts: saved.caughtCounts || {},
     bugBag: Array.isArray(saved.bugBag) ? saved.bugBag : [],
@@ -175,6 +290,26 @@ function loadInitial(): PlayTogetherState {
     equippedVariant: saved.equippedVariant || 'tourist-backpacker',
     hasHat: typeof saved.hasHat === 'boolean' ? saved.hasHat : true,
     skateboardActive: false,
+    vehicle: 'none',
+    ownedVehicles: Array.isArray(saved.ownedVehicles) ? saved.ownedVehicles : ['skateboard'],
+    heldFood: 'none',
+    foodBuffUntil: 0,
+    foodCounts: saved.foodCounts || {},
+    ownedFurniture: Array.isArray(saved.ownedFurniture) ? saved.ownedFurniture : [],
+    placedFurniture: Array.isArray(saved.placedFurniture) ? saved.placedFurniture : [],
+    worldChests: DEFAULT_CHESTS.map((c) => ({ ...c })),
+    nearbyChestId: null,
+    goldenLanterns: DEFAULT_GOLDEN_LANTERNS.map((l) => ({ ...l })),
+    nearbyLanternId: null,
+    releasedHoaDangs: [],
+    nearBoatDock: false,
+    rainEnabled: false,
+    fireworksTrigger: 0,
+    quickChatBubble: null,
+    netSwingAt: 0,
+    photoAlbum: Array.isArray(saved.photoAlbum) ? saved.photoAlbum : [],
+    luckySpinReadyAt: typeof saved.luckySpinReadyAt === 'number' ? saved.luckySpinReadyAt : 0,
+    quizSolvedCount: typeof saved.quizSolvedCount === 'number' ? saved.quizSolvedCount : 0,
     giftReadyAt: typeof saved.giftReadyAt === 'number' ? saved.giftReadyAt : 0,
     activeEmote: 'none',
     fishingPhase: 'idle',
@@ -194,6 +329,7 @@ function savePersistent(s: PlayTogetherState) {
       SAVE_KEY,
       JSON.stringify({
         stars: s.stars,
+        gems: s.gems,
         fishBag: s.fishBag,
         caughtCounts: s.caughtCounts,
         bugBag: s.bugBag,
@@ -205,6 +341,13 @@ function savePersistent(s: PlayTogetherState) {
         ownedOutfits: s.ownedOutfits,
         equippedVariant: s.equippedVariant,
         hasHat: s.hasHat,
+        ownedVehicles: s.ownedVehicles,
+        foodCounts: s.foodCounts,
+        ownedFurniture: s.ownedFurniture,
+        placedFurniture: s.placedFurniture,
+        photoAlbum: s.photoAlbum.slice(-12),
+        luckySpinReadyAt: s.luckySpinReadyAt,
+        quizSolvedCount: s.quizSolvedCount,
         giftReadyAt: s.giftReadyAt,
         quests: s.quests,
       }),
@@ -270,10 +413,10 @@ export const playTogetherActions = {
   },
 
   toggleSkateboard: () => {
-    const next = !state.skateboardActive;
+    const next = state.vehicle === 'none';
     chime(next ? [440, 659] : [523, 392]);
-    update({ skateboardActive: next });
-    showToast(next ? '🛹 Đã bật Ván Trượt (tốc độ +45%)!' : '👟 Đã cất Ván Trượt.');
+    update({ skateboardActive: next, vehicle: next ? 'skateboard' : 'none' });
+    showToast(next ? '🛹 Đã bật Ván Trượt (tốc độ +45%)!' : '👟 Đã cất Phương tiện.');
   },
 
   claimGiftBox: () => {
@@ -301,10 +444,11 @@ export const playTogetherActions = {
     const spot = state.worldBugs.find((b) => b.uid === uid && b.active);
     if (!spot) return;
     const species = BUG_CATALOG.find((b) => b.id === spot.speciesId) ?? BUG_CATALOG[0];
-    chime([659, 880, 1174]);
+    soundSystem.playCatch(species.rarity);
 
     update((s) => ({
       ...s,
+      netSwingAt: Date.now(),
       nearbyBugUid: null,
       bugBag: [...s.bugBag, { uid: `${Date.now()}-${Math.random()}`, speciesId: species.id }],
       bugCounts: {
@@ -527,6 +671,238 @@ export const playTogetherActions = {
   },
 
   toggleHat: () => update((s) => ({ ...s, hasHat: !s.hasHat })),
+
+  setNearBoatDock: (near: boolean) => {
+    if (state.nearBoatDock !== near) update({ nearBoatDock: near });
+  },
+
+  setNearbyChest: (id: string | null) => {
+    if (state.nearbyChestId !== id) update({ nearbyChestId: id });
+  },
+
+  setNearbyLantern: (id: string | null) => {
+    if (state.nearbyLanternId !== id) update({ nearbyLanternId: id });
+  },
+
+  selectOrBuyVehicle: (vId: VehicleId) => {
+    if (vId === 'none') {
+      soundSystem.playClick();
+      update({ vehicle: 'none', skateboardActive: false });
+      return;
+    }
+    if (state.ownedVehicles.includes(vId)) {
+      const next = state.vehicle === vId ? 'none' : vId;
+      if (next === 'bicycle') soundSystem.playBell();
+      else soundSystem.playClick();
+      update({ vehicle: next, skateboardActive: next !== 'none' });
+      const spec = VEHICLE_CATALOG.find((v) => v.id === vId);
+      showToast(next === 'none' ? 'Đã cất phương tiện' : `${spec?.emoji ?? '🛹'} Đang đi ${spec?.name ?? vId}!`);
+      return;
+    }
+    const spec = VEHICLE_CATALOG.find((v) => v.id === vId);
+    if (!spec || state.stars < spec.price) {
+      showToast('⭐ Chưa đủ Tiền Sao để mua phương tiện này!');
+      return;
+    }
+    soundSystem.playCoin();
+    update((s) => ({
+      ...s,
+      stars: s.stars - spec.price,
+      ownedVehicles: [...s.ownedVehicles, vId],
+      vehicle: vId,
+      skateboardActive: true,
+    }));
+    showToast(`${spec.emoji} Đã mua & lên ${spec.name}!`);
+  },
+
+  buyAndEatFood: (foodId: Exclude<FoodId, 'none'>) => {
+    const spec = FOOD_CATALOG.find((f) => f.id === foodId);
+    if (!spec) return;
+    if (state.stars < spec.price) {
+      showToast('⭐ Chưa đủ Tiền Sao để mua món này!');
+      return;
+    }
+    soundSystem.playCoin();
+    const until = Date.now() + spec.buffSeconds * 1000;
+    update((s) => ({
+      ...s,
+      stars: s.stars - spec.price,
+      heldFood: foodId,
+      foodBuffUntil: until,
+      foodCounts: { ...s.foodCounts, [foodId]: (s.foodCounts[foodId] || 0) + 1 },
+    }));
+    showToast(`${spec.emoji} Thưởng thức ${spec.name}! Tăng +25% tốc độ trong ${spec.buffSeconds}s!`);
+    window.setTimeout(() => {
+      if (state.heldFood === foodId) update({ heldFood: 'none' });
+    }, 8000);
+  },
+
+  buyOrToggleFurniture: (fId: string) => {
+    const spec = FURNITURE_CATALOG.find((f) => f.id === fId);
+    if (!spec) return;
+    if (state.ownedFurniture.includes(fId)) {
+      soundSystem.playClick();
+      const isPlaced = state.placedFurniture.includes(fId);
+      update((s) => ({
+        ...s,
+        placedFurniture: isPlaced
+          ? s.placedFurniture.filter((x) => x !== fId)
+          : [...s.placedFurniture, fId],
+      }));
+      showToast(isPlaced ? `Đã cất ${spec.name}` : `🏡 Đã đặt ${spec.name} tại Sân Nhà Riêng!`);
+      return;
+    }
+    if (state.stars < spec.price) {
+      showToast('⭐ Chưa đủ Tiền Sao để mua nội thất này!');
+      return;
+    }
+    soundSystem.playCoin();
+    update((s) => ({
+      ...s,
+      stars: s.stars - spec.price,
+      ownedFurniture: [...s.ownedFurniture, fId],
+      placedFurniture: [...s.placedFurniture, fId],
+    }));
+    showToast(`🏡 Đã mua & đặt ${spec.name} vào Nhà Riêng!`);
+  },
+
+  openNearbyChest: () => {
+    if (!state.nearbyChestId) return;
+    const chest = state.worldChests.find((c) => c.id === state.nearbyChestId && !c.opened);
+    if (!chest) return;
+    soundSystem.playCatch('rare');
+    const bonusStars = 65 + Math.floor(Math.random() * 45);
+    const bonusGems = 2;
+    update((s) => ({
+      ...s,
+      stars: s.stars + bonusStars,
+      gems: s.gems + bonusGems,
+      worldChests: s.worldChests.map((c) => (c.id === chest.id ? { ...c, opened: true } : c)),
+      nearbyChestId: null,
+      fireworksTrigger: Date.now(),
+    }));
+    showToast(`🧰 Mở Rương Kho Báu: +${bonusStars} ⭐ & +${bonusGems} 💎!`);
+  },
+
+  collectNearbyLantern: () => {
+    if (!state.nearbyLanternId) return;
+    const target = state.goldenLanterns.find((l) => l.id === state.nearbyLanternId && !l.collected);
+    if (!target) return;
+    soundSystem.playCatch('legendary');
+    const nextList = state.goldenLanterns.map((l) => (l.id === target.id ? { ...l, collected: true } : l));
+    const collectedCount = nextList.filter((l) => l.collected).length;
+    const allDone = collectedCount === nextList.length;
+    update((s) => ({
+      ...s,
+      stars: s.stars + (allDone ? 200 : 40),
+      gems: s.gems + (allDone ? 5 : 1),
+      goldenLanterns: nextList,
+      nearbyLanternId: null,
+      fireworksTrigger: allDone ? Date.now() : s.fireworksTrigger,
+    }));
+    if (allDone) {
+      soundSystem.playFirework();
+      showToast('🏮🎉 Tìm đủ 5 Đèn Lồng Vàng! Thưởng lớn +200 ⭐ & +5 💎!');
+    } else {
+      showToast(`🏮 Nhặt Đèn Lồng Vàng (${collectedCount}/${nextList.length})! +40 ⭐ & +1 💎`);
+    }
+  },
+
+  releaseHoaDang: (playerX: number, playerZ: number) => {
+    if (state.stars < 15) {
+      showToast('⭐ Cần 15 ⭐ để thả Đèn Hoa Đăng cầu may!');
+      return;
+    }
+    soundSystem.playSplash();
+    const spawnX = Math.max(-18, Math.min(18, playerX + (Math.random() - 0.5) * 3));
+    const spawnZ = Math.min(-64.5, playerZ - 2.5);
+    update((s) => ({
+      ...s,
+      stars: s.stars - 15,
+      gems: s.gems + 1,
+      releasedHoaDangs: [
+        ...s.releasedHoaDangs.slice(-14),
+        { id: `hd-${Date.now()}`, x: spawnX, z: spawnZ, createdAt: Date.now() },
+      ],
+    }));
+    showToast('🪷 Đã thả Đèn Hoa Đăng trôi Sông Hoài! Nhận +1 💎 may mắn!');
+  },
+
+  toggleRain: () => {
+    soundSystem.playClick();
+    update((s) => ({ ...s, rainEnabled: !s.rainEnabled }));
+    showToast(!state.rainEnabled ? '🌧️ Bật Mưa Rào Nhiệt Đới Hội An' : '☀️ Tắt Mưa Rào');
+  },
+
+  triggerFireworks: () => {
+    soundSystem.playFirework();
+    update({ fireworksTrigger: Date.now() });
+  },
+
+  sendQuickChat: (msg: string) => {
+    soundSystem.playClick();
+    update({ quickChatBubble: msg });
+    window.setTimeout(() => {
+      if (state.quickChatBubble === msg) update({ quickChatBubble: null });
+    }, 3500);
+  },
+
+  triggerNetSwing: () => {
+    update({ netSwingAt: Date.now() });
+  },
+
+  savePhotoToAlbum: (dataUrl: string, filter: string) => {
+    soundSystem.playCameraShutter();
+    update((s) => ({
+      ...s,
+      stars: s.stars + 20,
+      photoAlbum: [
+        ...s.photoAlbum.slice(-11),
+        { id: `ph-${Date.now()}`, dataUrl, filter, createdAt: Date.now() },
+      ],
+      quests: s.quests.map((q) =>
+        q.id === 'photo' ? { ...q, progress: Math.min(q.target, q.progress + 1) } : q,
+      ),
+    }));
+    showToast('📸 Đã lưu ảnh vào Album Du Lịch! (+20 ⭐)');
+  },
+
+  spinLuckyWheel: (): { label: string } | null => {
+    const now = Date.now();
+    if (now < state.luckySpinReadyAt) {
+      const sec = Math.ceil((state.luckySpinReadyAt - now) / 1000);
+      showToast(`🎰 Đợi ${sec}s nữa để quay tiếp!`);
+      return null;
+    }
+    const rewards = [
+      { label: '+40 ⭐ Tiền Sao', stars: 40, gems: 0 },
+      { label: '+90 ⭐ Tiền Sao', stars: 90, gems: 0 },
+      { label: '+2 💎 Đá Quý', stars: 0, gems: 2 },
+      { label: '+150 ⭐ Jackpot!', stars: 150, gems: 1 },
+    ];
+    const pick = rewards[Math.floor(Math.random() * rewards.length)];
+    soundSystem.playCatch(pick.gems > 0 ? 'legendary' : 'rare');
+    update((s) => ({
+      ...s,
+      stars: s.stars + pick.stars,
+      gems: s.gems + pick.gems,
+      luckySpinReadyAt: now + 30_000,
+      fireworksTrigger: pick.stars >= 150 ? now : s.fireworksTrigger,
+    }));
+    showToast(`🎰 Vòng Quay May Mắn: Trúng ${pick.label}!`);
+    return { label: pick.label };
+  },
+
+  rewardQuizCorrect: () => {
+    soundSystem.playCatch('rare');
+    update((s) => ({
+      ...s,
+      stars: s.stars + 60,
+      gems: s.gems + 1,
+      quizSolvedCount: s.quizSolvedCount + 1,
+    }));
+    showToast('📜 Chính xác! Ông Đồ thưởng +60 ⭐ & +1 💎!');
+  },
 };
 
 export function usePlayTogetherStore(): PlayTogetherState {

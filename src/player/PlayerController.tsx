@@ -4,7 +4,8 @@ import { useKeyboardControls } from '@react-three/drei';
 import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
 import type { CameraMode, PlayerTelemetry } from '../types/game';
-import { usePlayTogetherStore } from '../systems/playTogetherStore';
+import { usePlayTogetherStore, VEHICLE_CATALOG } from '../systems/playTogetherStore';
+import { soundSystem } from '../systems/soundSystem';
 import { PlayerAvatar } from './PlayerAvatar';
 
 export const Controls = {
@@ -36,7 +37,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   onTelemetry,
 }) => {
   const bodyRef = useRef<RapierRigidBody>(null);
-  const { skateboardActive } = usePlayTogetherStore();
+  const { vehicle, foodBuffUntil } = usePlayTogetherStore();
   const { camera, gl } = useThree();
   const { rapier, world } = useRapier();
   const [, getKeys] = useKeyboardControls<ControlName>();
@@ -148,7 +149,10 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
 
     const moving = moveDir.lengthSq() > 0.001;
     const baseSpeed = sprint ? SPRINT_SPEED : WALK_SPEED;
-    const targetSpeed = skateboardActive ? baseSpeed * 1.45 : baseSpeed;
+    const vehicleSpec = vehicle !== 'none' ? VEHICLE_CATALOG.find((v) => v.id === vehicle) : undefined;
+    const vehicleMult = vehicleSpec ? vehicleSpec.speedMultiplier : 1;
+    const foodMult = Date.now() < foodBuffUntil ? 1.25 : 1;
+    const targetSpeed = baseSpeed * vehicleMult * foodMult;
 
     if (moving) {
       moveDir.normalize().multiplyScalar(targetSpeed);
@@ -156,6 +160,9 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     }
 
     const isGrounded = Math.abs(currentVel.y) < 0.16 && pos.y < 1.6;
+    if (moving && isGrounded && vehicle === 'none') {
+      soundSystem.playFootstep(sprint);
+    }
     const nextVy = jump && isGrounded ? JUMP_VELOCITY : currentVel.y;
 
     body.setLinvel(

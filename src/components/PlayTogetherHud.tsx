@@ -1,18 +1,61 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, CheckCircle2, ClipboardList, Fish, Heart, ShoppingBag, Sparkles, Star, X } from 'lucide-react';
+import {
+  Camera,
+  CheckCircle2,
+  ClipboardList,
+  Fish,
+  Gem,
+  Heart,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Utensils,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import {
   BUG_CATALOG,
   FISH_CATALOG,
+  FOOD_CATALOG,
+  FURNITURE_CATALOG,
   OUTFIT_CATALOG,
   PET_CATALOG,
   ROD_CATALOG,
+  VEHICLE_CATALOG,
   playTogetherActions,
   usePlayTogetherStore,
 } from '../systems/playTogetherStore';
+import { soundSystem } from '../systems/soundSystem';
+import { PhotoModeOverlay } from './PhotoModeOverlay';
+
+const QUIZ_QUESTIONS = [
+  {
+    q: 'Chùa Cầu Hội An được xây dựng vào khoảng thế kỷ nào?',
+    options: ['Thế kỷ 17', 'Thế kỷ 19', 'Thế kỷ 15'],
+    answer: 0,
+  },
+  {
+    q: 'Dòng sông thơ mộng chảy qua trung tâm Phố Cổ Hội An tên là gì?',
+    options: ['Sông Hương', 'Sông Hoài', 'Sông Hàn'],
+    answer: 1,
+  },
+  {
+    q: 'Món nước thảo mộc nổi tiếng có lá sen trang trí ở Hội An tên gì?',
+    options: ['Nước Mót', 'Trà Sâm', 'Cà phê Muối'],
+    answer: 0,
+  },
+];
+
+const QUICK_CHATS = ['Xin chào! 👋', 'Đi câu cá không? 🎣', 'Hội An đẹp quá! 🏮', 'Cùng thả hoa đăng nhé! 🪷'];
 
 export const PlayTogetherHud: React.FC = () => {
   const store = usePlayTogetherStore();
-  const [activeModal, setActiveModal] = useState<'fish' | 'shop' | 'quests' | null>(null);
+  const [activeModal, setActiveModal] = useState<'fish' | 'shop' | 'quests' | 'fun' | null>(null);
+  const [photoMode, setPhotoMode] = useState(false);
+  const [muted, setMuted] = useState(soundSystem.isMuted());
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [spinText, setSpinText] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -23,11 +66,16 @@ export const PlayTogetherHud: React.FC = () => {
         playTogetherActions.catchNearbyBug();
       } else if (k === 't') {
         playTogetherActions.toggleSkateboard();
+      } else if (k === 'p') {
+        setPhotoMode((prev) => !prev);
+      } else if (k === 'e') {
+        if (store.nearbyChestId) playTogetherActions.openNearbyChest();
+        else if (store.nearbyLanternId) playTogetherActions.collectNearbyLantern();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [store.nearbyChestId, store.nearbyLanternId]);
 
   const totalBagValue = store.fishBag.reduce((acc, item) => {
     const sp = FISH_CATALOG.find((f) => f.id === item.speciesId);
@@ -40,6 +88,11 @@ export const PlayTogetherHud: React.FC = () => {
   }, 0);
 
   const claimableCount = store.quests.filter((q) => !q.claimed && q.progress >= q.target).length;
+  const collectedGoldenCount = store.goldenLanterns.filter((l) => l.collected).length;
+
+  if (photoMode) {
+    return <PhotoModeOverlay onClose={() => setPhotoMode(false)} />;
+  }
 
   return (
     <>
@@ -73,7 +126,7 @@ export const PlayTogetherHud: React.FC = () => {
           onClick={playTogetherActions.toggleFishing}
           style={{
             position: 'fixed',
-            bottom: 120,
+            bottom: 125,
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'linear-gradient(90deg, #EA580C, #EAB308)',
@@ -92,29 +145,34 @@ export const PlayTogetherHud: React.FC = () => {
         </button>
       )}
 
-      {/* Nearby Bug Prompt */}
+      {/* Nearby Bug / Chest / Golden Lantern Prompts */}
       {store.nearbyBugUid !== null && store.fishingPhase !== 'bite' && (
         <button
           type="button"
           onClick={playTogetherActions.catchNearbyBug}
-          style={{
-            position: 'fixed',
-            bottom: 120,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'linear-gradient(90deg, #059669, #10B981)',
-            color: '#fff',
-            border: '2px solid #A7F3D0',
-            padding: '9px 20px',
-            borderRadius: 999,
-            fontSize: 14,
-            fontWeight: 800,
-            cursor: 'pointer',
-            zIndex: 45,
-            boxShadow: '0 0 20px rgba(16, 185, 129, 0.55)',
-          }}
+          style={promptBtnStyle('linear-gradient(90deg, #059669, #10B981)', '#A7F3D0')}
         >
           🦋 BẤM [B] ĐỂ BẮT CÔN TRÙNG!
+        </button>
+      )}
+
+      {store.nearbyChestId !== null && store.fishingPhase !== 'bite' && store.nearbyBugUid === null && (
+        <button
+          type="button"
+          onClick={playTogetherActions.openNearbyChest}
+          style={promptBtnStyle('linear-gradient(90deg, #D97706, #F59E0B)', '#FEF08A')}
+        >
+          🧰 BẤM [E] MỞ RƯƠNG KHO BÁU!
+        </button>
+      )}
+
+      {store.nearbyLanternId !== null && store.fishingPhase !== 'bite' && !store.nearbyChestId && (
+        <button
+          type="button"
+          onClick={playTogetherActions.collectNearbyLantern}
+          style={promptBtnStyle('linear-gradient(90deg, #B45309, #EAB308)', '#FDE047')}
+        >
+          🏮 BẤM [E] NHẶT ĐÈN LỒNG VÀNG ({collectedGoldenCount}/5)!
         </button>
       )}
 
@@ -127,29 +185,53 @@ export const PlayTogetherHud: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
-          gap: 8,
+          gap: 7,
           zIndex: 35,
+          maxWidth: 'calc(100vw - 32px)',
         }}
       >
-        {/* Stars + Emotes Row */}
+        {/* Row 1: Currencies + Utilities + Emotes */}
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'rgba(15, 23, 42, 0.9)',
-              border: '1.5px solid #FACC15',
-              color: '#FDE047',
-              padding: '6px 12px',
-              borderRadius: 999,
-              fontWeight: 800,
-              fontSize: 14,
-            }}
-          >
-            <Star size={15} fill="#FACC15" color="#FACC15" />
+          <div style={currencyBadgeStyle('#FACC15', '#FDE047')}>
+            <Star size={14} fill="#FACC15" color="#FACC15" />
             <span>{store.stars.toLocaleString()}</span>
           </div>
+
+          <div style={currencyBadgeStyle('#38BDF8', '#7DD3FC')}>
+            <Gem size={14} color="#38BDF8" />
+            <span>{store.gems}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !muted;
+              soundSystem.setMuted(next);
+              setMuted(next);
+            }}
+            style={pillBtnStyle('#1E293B')}
+            title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          >
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={playTogetherActions.toggleRain}
+            style={pillBtnStyle(store.rainEnabled ? '#0284C7' : '#1E293B')}
+            title="Bật/tắt Mưa rào Hội An"
+          >
+            {store.rainEnabled ? '🌧️ Mưa' : '☀️ Nắng'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPhotoMode(true)}
+            style={pillBtnStyle('#0284C7')}
+            title="Chế độ Chụp Ảnh & Tải PNG (P)"
+          >
+            <Camera size={14} /> Ảnh (P)
+          </button>
 
           <button
             type="button"
@@ -167,18 +249,32 @@ export const PlayTogetherHud: React.FC = () => {
           >
             <Heart size={13} color="#FB7185" /> Nhảy
           </button>
-          <button
-            type="button"
-            onClick={() => playTogetherActions.triggerEmote('photo')}
-            style={pillBtnStyle('#0284C7')}
-            title="Chụp ảnh Check-in (+15 ⭐)"
-          >
-            <Camera size={14} /> Check-in
-          </button>
         </div>
 
-        {/* Main Play Together Action Buttons */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {/* Row 2: Quick Chat Chips */}
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {QUICK_CHATS.map((msg) => (
+            <button
+              key={msg}
+              type="button"
+              onClick={() => playTogetherActions.sendQuickChat(msg)}
+              style={{
+                background: 'rgba(15, 23, 42, 0.75)',
+                color: '#E2E8F0',
+                border: '1px solid rgba(148,163,184,0.35)',
+                borderRadius: 999,
+                padding: '3px 9px',
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            >
+              💬 {msg}
+            </button>
+          ))}
+        </div>
+
+        {/* Row 3: Main Actions */}
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <button
             type="button"
             onClick={playTogetherActions.toggleFishing}
@@ -197,11 +293,21 @@ export const PlayTogetherHud: React.FC = () => {
           >
             🎣{' '}
             {store.fishingPhase === 'waiting'
-              ? 'Đang chờ cá... (F)'
+              ? 'Chờ cá... (F)'
               : store.fishingPhase === 'bite'
                 ? 'Kéo Cần! (F)'
                 : 'Câu Cá (F)'}
           </button>
+
+          {store.nearBoatDock && (
+            <button
+              type="button"
+              onClick={() => playTogetherActions.releaseHoaDang(0, -61)}
+              style={pillBtnStyle('#E11D48')}
+            >
+              🪷 Thả Hoa Đăng (-15⭐)
+            </button>
+          )}
 
           <button
             type="button"
@@ -218,11 +324,11 @@ export const PlayTogetherHud: React.FC = () => {
             type="button"
             onClick={playTogetherActions.toggleSkateboard}
             style={{
-              ...pillBtnStyle(store.skateboardActive ? '#D97706' : '#334155'),
-              border: store.skateboardActive ? '1.5px solid #FDE047' : '1px solid rgba(148,163,184,0.3)',
+              ...pillBtnStyle(store.vehicle !== 'none' ? '#D97706' : '#334155'),
+              border: store.vehicle !== 'none' ? '1.5px solid #FDE047' : '1px solid rgba(148,163,184,0.3)',
             }}
           >
-            🛹 {store.skateboardActive ? 'Đang Trượt (T)' : 'Ván Trượt (T)'}
+            {store.vehicle === 'bicycle' ? '🚲 Xe Đạp' : store.vehicle === 'scooter' ? '🛵 Scooter' : '🛹 Ván Trượt'} (T)
           </button>
 
           <button
@@ -247,7 +353,15 @@ export const PlayTogetherHud: React.FC = () => {
             onClick={() => setActiveModal(activeModal === 'shop' ? null : 'shop')}
             style={pillBtnStyle('#7C3AED')}
           >
-            <ShoppingBag size={15} /> Shop & Pet
+            <ShoppingBag size={15} /> Shop & Nhà
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModal(activeModal === 'fun' ? null : 'fun')}
+            style={pillBtnStyle('#0369A1')}
+          >
+            <Utensils size={15} /> Ẩm Thực & Game
           </button>
 
           <button
@@ -273,24 +387,16 @@ export const PlayTogetherHud: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal: Fish & Bug Bag & Collection */}
+      {/* Modal 1: Fish & Bug Bag & Collection */}
       {activeModal === 'fish' && (
         <ModalShell title="🐟 Túi Cá, Bọ & Sổ Tay Sông Hoài" onClose={() => setActiveModal(null)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <span>Trong túi cá: <strong>{store.fishBag.length} con cá</strong></span>
             <button
               type="button"
               disabled={store.fishBag.length === 0}
               onClick={playTogetherActions.sellAllFish}
-              style={{
-                background: store.fishBag.length > 0 ? '#16A34A' : '#475569',
-                color: '#fff',
-                border: 'none',
-                padding: '7px 14px',
-                borderRadius: 8,
-                fontWeight: 700,
-                cursor: store.fishBag.length > 0 ? 'pointer' : 'default',
-              }}
+              style={actionBtnStyle(store.fishBag.length > 0 ? '#16A34A' : '#475569')}
             >
               Bán hết cá (+{totalBagValue} ⭐)
             </button>
@@ -321,21 +427,13 @@ export const PlayTogetherHud: React.FC = () => {
             })}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <span>🦋 Trong túi bọ: <strong>{store.bugBag.length} con</strong></span>
             <button
               type="button"
               disabled={store.bugBag.length === 0}
               onClick={playTogetherActions.sellAllBugs}
-              style={{
-                background: store.bugBag.length > 0 ? '#059669' : '#475569',
-                color: '#fff',
-                border: 'none',
-                padding: '7px 14px',
-                borderRadius: 8,
-                fontWeight: 700,
-                cursor: store.bugBag.length > 0 ? 'pointer' : 'default',
-              }}
+              style={actionBtnStyle(store.bugBag.length > 0 ? '#059669' : '#475569')}
             >
               Bán hết bọ (+{totalBugValue} ⭐)
             </button>
@@ -368,10 +466,33 @@ export const PlayTogetherHud: React.FC = () => {
         </ModalShell>
       )}
 
-      {/* Modal: Pet & Outfit Shop */}
+      {/* Modal 2: Shop, Vehicles, Pet, Rods, Furniture & Outfit */}
       {activeModal === 'shop' && (
-        <ModalShell title="🛍️ Cửa Hàng Thú Cưng & Trang Phục" onClose={() => setActiveModal(null)}>
-          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🐾 Thú Cưng Đồng Hành</h4>
+        <ModalShell title="🛍️ Cửa Hàng Tổng Hợp & Nhà Riêng 3D" onClose={() => setActiveModal(null)}>
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🛵 Phương Tiện Di Chuyển 3D</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
+            {VEHICLE_CATALOG.map((v) => {
+              const owned = store.ownedVehicles.includes(v.id);
+              const equipped = store.vehicle === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => playTogetherActions.selectOrBuyVehicle(v.id)}
+                  style={shopCardStyle(equipped)}
+                >
+                  <div style={{ fontSize: 22 }}>{v.emoji}</div>
+                  <div style={{ fontWeight: 700, fontSize: 12, margin: '3px 0' }}>{v.name}</div>
+                  <div style={{ fontSize: 11, color: '#94A3B8' }}>Tốc độ x{v.speedMultiplier}</div>
+                  <div style={{ fontSize: 11, color: equipped ? '#86EFAC' : '#FACC15', marginTop: 2 }}>
+                    {equipped ? 'Đang đi (Cất)' : owned ? 'Sử dụng' : `Mua ${v.price} ⭐`}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🐾 Thú Cưng Đồng Hành 3D</h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
             {PET_CATALOG.map((p) => {
               const owned = store.ownedPets.includes(p.id);
@@ -381,18 +502,10 @@ export const PlayTogetherHud: React.FC = () => {
                   key={p.id}
                   type="button"
                   onClick={() => playTogetherActions.buyOrEquipPet(equipped ? 'none' : p.id)}
-                  style={{
-                    background: equipped ? '#14532D' : '#1E293B',
-                    border: `1.5px solid ${equipped ? '#4ADE80' : '#475569'}`,
-                    color: '#F8FAFC',
-                    borderRadius: 10,
-                    padding: 10,
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
+                  style={shopCardStyle(equipped)}
                 >
-                  <div style={{ fontSize: 24 }}>{p.emoji}</div>
-                  <div style={{ fontWeight: 700, fontSize: 12, margin: '4px 0' }}>{p.name}</div>
+                  <div style={{ fontSize: 22 }}>{p.emoji}</div>
+                  <div style={{ fontWeight: 700, fontSize: 12, margin: '3px 0' }}>{p.name}</div>
                   <div style={{ fontSize: 11, color: equipped ? '#86EFAC' : '#FACC15' }}>
                     {equipped ? 'Đang đi theo (Bỏ)' : owned ? 'Trang bị' : `Mua ${p.price} ⭐`}
                   </div>
@@ -401,7 +514,7 @@ export const PlayTogetherHud: React.FC = () => {
             })}
           </div>
 
-          <h4 style={{ margin: '14px 0 8px', color: '#FDE047' }}>🎣 Cần Câu Cá (Tăng tỉ lệ cá hiếm)</h4>
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🎣 Cần Câu Cá (Tăng tỉ lệ cá hiếm)</h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
             {ROD_CATALOG.map((r) => {
               const owned = store.ownedRods.includes(r.id);
@@ -411,15 +524,7 @@ export const PlayTogetherHud: React.FC = () => {
                   key={r.id}
                   type="button"
                   onClick={() => playTogetherActions.buyOrEquipRod(r.id)}
-                  style={{
-                    background: equipped ? '#14532D' : '#1E293B',
-                    border: `1.5px solid ${equipped ? '#4ADE80' : '#475569'}`,
-                    color: '#F8FAFC',
-                    borderRadius: 10,
-                    padding: 10,
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
+                  style={shopCardStyle(equipped)}
                 >
                   <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>🎣 {r.name}</div>
                   <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 4 }}>
@@ -427,6 +532,27 @@ export const PlayTogetherHud: React.FC = () => {
                   </div>
                   <div style={{ fontSize: 11, color: equipped ? '#86EFAC' : '#FACC15' }}>
                     {equipped ? 'Đang dùng' : owned ? 'Trang bị' : `Mua ${r.price} ⭐`}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🏡 Nội Thất Sân Nhà Riêng 3D (Đặt ngay đầu phố!)</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 14 }}>
+            {FURNITURE_CATALOG.map((f) => {
+              const owned = store.ownedFurniture.includes(f.id);
+              const placed = store.placedFurniture.includes(f.id);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => playTogetherActions.buyOrToggleFurniture(f.id)}
+                  style={shopCardStyle(placed)}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 12 }}>{f.emoji} {f.name}</div>
+                  <div style={{ fontSize: 11, color: placed ? '#86EFAC' : '#FACC15', marginTop: 4 }}>
+                    {placed ? 'Đang bày (Bấm để cất)' : owned ? 'Đặt ra sân 3D' : `Mua ${f.price} ⭐`}
                   </div>
                 </button>
               );
@@ -483,9 +609,99 @@ export const PlayTogetherHud: React.FC = () => {
         </ModalShell>
       )}
 
-      {/* Modal: Daily Quests */}
+      {/* Modal 3: Street Food, Lucky Spin, Ong Do Quiz, Photo Album */}
+      {activeModal === 'fun' && (
+        <ModalShell title="🍜 Ẩm Thực Đường Phố, Vòng Quay & Album" onClose={() => setActiveModal(null)}>
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🥤 Ẩm Thực Hội An (Cầm 3D + Buff tốc độ +25%)</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
+            {FOOD_CATALOG.map((fd) => (
+              <button
+                key={fd.id}
+                type="button"
+                onClick={() => playTogetherActions.buyAndEatFood(fd.id)}
+                style={shopCardStyle(store.heldFood === fd.id)}
+              >
+                <div style={{ fontSize: 22 }}>{fd.emoji}</div>
+                <div style={{ fontWeight: 700, fontSize: 12, margin: '3px 0' }}>{fd.name}</div>
+                <div style={{ fontSize: 11, color: '#94A3B8' }}>Đã ăn: {store.foodCounts[fd.id] || 0}</div>
+                <div style={{ fontSize: 11, color: '#FACC15', marginTop: 2 }}>Mua {fd.price} ⭐</div>
+              </button>
+            ))}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🎰 Vòng Quay May Mắn & 🎆 Pháo Hoa</h4>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => {
+                const res = playTogetherActions.spinLuckyWheel();
+                if (res) setSpinText(res.label);
+              }}
+              style={actionBtnStyle('#DB2777')}
+            >
+              🎰 Quay Ngay!
+            </button>
+            <button
+              type="button"
+              onClick={playTogetherActions.triggerFireworks}
+              style={actionBtnStyle('#EA580C')}
+            >
+              🎆 Bắn Pháo Hoa 3D
+            </button>
+            {spinText && <span style={{ color: '#86EFAC', fontSize: 12, fontWeight: 700 }}>Vừa trúng: {spinText}</span>}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>📜 Đố Vui Ông Đồ Hội An (+60 ⭐ & +1 💎)</h4>
+          <div style={{ background: '#1E293B', border: '1px solid #334155', borderRadius: 10, padding: 12, marginBottom: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+              {QUIZ_QUESTIONS[quizIndex].q}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {QUIZ_QUESTIONS[quizIndex].options.map((opt, idx) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    if (idx === QUIZ_QUESTIONS[quizIndex].answer) {
+                      playTogetherActions.rewardQuizCorrect();
+                      setQuizIndex((i) => (i + 1) % QUIZ_QUESTIONS.length);
+                    } else {
+                      soundSystem.playClick();
+                    }
+                  }}
+                  style={actionBtnStyle('#334155')}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <h4 style={{ margin: '0 0 8px', color: '#FDE047' }}>🖼️ Album Ảnh Check-in ({store.photoAlbum.length})</h4>
+          {store.photoAlbum.length === 0 ? (
+            <div style={{ fontSize: 12, color: '#94A3B8' }}>
+              Chưa có ảnh nào. Bấm nút <strong>Ảnh (P)</strong> để chụp & lưu khoảnh khắc Hội An!
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {store.photoAlbum.map((ph) => (
+                <div key={ph.id} style={{ background: '#1E293B', borderRadius: 8, overflow: 'hidden', border: '1px solid #475569' }}>
+                  <img src={ph.dataUrl} alt={ph.filter} style={{ width: '100%', height: 72, objectFit: 'cover', display: 'block' }} />
+                  <div style={{ fontSize: 10, padding: '3px 6px', color: '#CBD5E1' }}>{ph.filter}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </ModalShell>
+      )}
+
+      {/* Modal 4: Daily Quests & Hunt Progress */}
       {activeModal === 'quests' && (
-        <ModalShell title="📋 Nhiệm Vụ Play Together Hàng Ngày" onClose={() => setActiveModal(null)}>
+        <ModalShell title="📋 Nhiệm Vụ & Sưu Tập Play Together" onClose={() => setActiveModal(null)}>
+          <div style={{ marginBottom: 10, fontSize: 12, color: '#FDE047' }}>
+            🏮 Đèn Lồng Vàng đã tìm: <strong>{collectedGoldenCount}/5</strong> • 🧰 Rương kho báu đã mở:{' '}
+            <strong>{store.worldChests.filter((c) => c.opened).length}/5</strong>
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {store.quests.map((q) => {
               const done = q.progress >= q.target;
@@ -542,6 +758,40 @@ export const PlayTogetherHud: React.FC = () => {
   );
 };
 
+function currencyBadgeStyle(borderColor: string, textColor: string): React.CSSProperties {
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 5,
+    background: 'rgba(15, 23, 42, 0.9)',
+    border: `1.5px solid ${borderColor}`,
+    color: textColor,
+    padding: '5px 11px',
+    borderRadius: 999,
+    fontWeight: 800,
+    fontSize: 13,
+  };
+}
+
+function promptBtnStyle(bg: string, borderColor: string): React.CSSProperties {
+  return {
+    position: 'fixed',
+    bottom: 125,
+    left: '50%',
+    transform: 'translateX(-50%)',
+    background: bg,
+    color: '#fff',
+    border: `2px solid ${borderColor}`,
+    padding: '9px 20px',
+    borderRadius: 999,
+    fontSize: 14,
+    fontWeight: 800,
+    cursor: 'pointer',
+    zIndex: 45,
+    boxShadow: '0 0 20px rgba(0,0,0,0.45)',
+  };
+}
+
 function pillBtnStyle(bg: string): React.CSSProperties {
   return {
     display: 'inline-flex',
@@ -550,12 +800,37 @@ function pillBtnStyle(bg: string): React.CSSProperties {
     background: bg,
     color: '#F8FAFC',
     border: '1px solid rgba(255,255,255,0.2)',
-    padding: '7px 12px',
+    padding: '7px 11px',
     borderRadius: 999,
     fontSize: 12,
     fontWeight: 700,
     cursor: 'pointer',
     boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
+  };
+}
+
+function shopCardStyle(active: boolean): React.CSSProperties {
+  return {
+    background: active ? '#14532D' : '#1E293B',
+    border: `1.5px solid ${active ? '#4ADE80' : '#475569'}`,
+    color: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    cursor: 'pointer',
+    textAlign: 'center',
+  };
+}
+
+function actionBtnStyle(bg: string): React.CSSProperties {
+  return {
+    background: bg,
+    color: '#fff',
+    border: 'none',
+    padding: '7px 14px',
+    borderRadius: 8,
+    fontWeight: 700,
+    fontSize: 12,
+    cursor: 'pointer',
   };
 }
 
@@ -580,7 +855,7 @@ const ModalShell: React.FC<{ title: string; onClose: () => void; children: React
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        width: 'min(580px, 100%)',
+        width: 'min(620px, 100%)',
         maxHeight: '85vh',
         overflowY: 'auto',
         background: '#0F172A',
@@ -615,4 +890,3 @@ const ModalShell: React.FC<{ title: string; onClose: () => void; children: React
     </div>
   </div>
 );
-
