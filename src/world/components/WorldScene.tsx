@@ -31,6 +31,7 @@ interface WorldSceneProps {
   graphicsQuality?: GraphicsQuality;
   discoveredIds: string[];
   activeChatNpcId: string | null;
+  playerPositionRef: React.MutableRefObject<THREE.Vector3>;
   onNearbyChange: (target: NearbyInteractionTarget) => void;
   onAssetError?: (error: Error) => void;
 }
@@ -70,6 +71,7 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
   activeChatNpcId,
   onNearbyChange,
   onAssetError,
+  playerPositionRef,
 }) => {
   const npcPosRegistry = useRef<Record<string, THREE.Vector3>>({});
 
@@ -102,7 +104,11 @@ export const WorldScene: React.FC<WorldSceneProps> = React.memo(({
       <SurroundingWorldExpansion />
 
       {/* NPCs & Tourism Interaction Beacons */}
-      <HoiAnNpcs activeChatNpcId={activeChatNpcId} npcPosRegistry={npcPosRegistry} />
+      <HoiAnNpcs
+        activeChatNpcId={activeChatNpcId}
+        playerPositionRef={playerPositionRef}
+        npcPosRegistry={npcPosRegistry}
+      />
       <LandmarkMarkers
         discoveredIds={discoveredIds}
         npcPosRegistry={npcPosRegistry}

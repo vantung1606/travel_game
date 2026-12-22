@@ -23,6 +23,7 @@ interface PlayerControllerProps {
   spawnPosition: [number, number, number];
   cameraMode: CameraMode;
   onToggleCamera: () => void;
+  playerPositionRef?: React.MutableRefObject<THREE.Vector3>;
   onTelemetry?: (data: PlayerTelemetry) => void;
 }
 
@@ -34,6 +35,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
   spawnPosition,
   cameraMode,
   onToggleCamera,
+  playerPositionRef,
   onTelemetry,
 }) => {
   const bodyRef = useRef<RapierRigidBody>(null);
@@ -138,6 +140,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     const { forward, backward, left, right, jump, sprint } = getKeys();
     const currentVel = body.linvel();
     const pos = body.translation();
+    playerPositionRef?.current.set(pos.x, pos.y, pos.z);
 
     // Movement vector relative to camera yaw (reusing refs to prevent GC allocations)
     const forwardVec = forwardVecRef.current.set(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));

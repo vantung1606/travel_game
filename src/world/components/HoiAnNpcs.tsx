@@ -32,11 +32,12 @@ interface NpcAgentProps {
   spec: NpcSpec;
   index: number;
   activeChatNpcId: string | null;
+  playerPositionRef: React.MutableRefObject<THREE.Vector3>;
   npcPosRegistry: React.MutableRefObject<Record<string, THREE.Vector3>>;
 }
 
 const NpcAgent: React.FC<NpcAgentProps> = React.memo(
-  ({ spec, index, activeChatNpcId, npcPosRegistry }) => {
+  ({ spec, index, activeChatNpcId, playerPositionRef, npcPosRegistry }) => {
     const rigidRef = useRef<RapierRigidBody>(null);
     const visualRef = useRef<THREE.Group>(null);
     const wpIndexRef = useRef(0);
@@ -116,8 +117,9 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
           const nextZ = cur.z + toTarget.z * step;
 
           // Prevent NPC from walking through the player or other NPCs
-          const playerDx = camera.position.x - nextX;
-          const playerDz = camera.position.z - nextZ;
+          const playerPosition = playerPositionRef.current;
+          const playerDx = playerPosition.x - nextX;
+          const playerDz = playerPosition.z - nextZ;
           let blocked = playerDx * playerDx + playerDz * playerDz < 0.92 * 0.92;
 
           if (!blocked) {
@@ -200,11 +202,12 @@ const NpcAgent: React.FC<NpcAgentProps> = React.memo(
 
 export interface HoiAnNpcsProps {
   activeChatNpcId: string | null;
+  playerPositionRef: React.MutableRefObject<THREE.Vector3>;
   npcPosRegistry: React.MutableRefObject<Record<string, THREE.Vector3>>;
 }
 
 export const HoiAnNpcs: React.FC<HoiAnNpcsProps> = React.memo(
-  ({ activeChatNpcId, npcPosRegistry }) => {
+  ({ activeChatNpcId, playerPositionRef, npcPosRegistry }) => {
     useThree();
     return (
       <group name="hoi-an-npcs">
@@ -214,6 +217,7 @@ export const HoiAnNpcs: React.FC<HoiAnNpcsProps> = React.memo(
             spec={npc}
             index={idx}
             activeChatNpcId={activeChatNpcId}
+            playerPositionRef={playerPositionRef}
             npcPosRegistry={npcPosRegistry}
           />
         ))}

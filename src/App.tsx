@@ -90,6 +90,7 @@ export function App() {
   const [tourGuideEnabled, setTourGuideEnabled] = useState(true);
   const [showControlsHint, setShowControlsHint] = useState(true);
   const [souvenirCount, setSouvenirCount] = useState(0);
+  const playerPositionRef = useRef(new THREE.Vector3(...HOI_AN_STREET_ZONE.spawnPosition));
 
   const activeNavTarget = useMemo(() => {
     if (customNavTarget) return customNavTarget;
@@ -255,6 +256,7 @@ export function App() {
                   graphicsQuality={graphicsQuality}
                   discoveredIds={discoveredIds}
                   activeChatNpcId={activeNpcChat?.id ?? null}
+                  playerPositionRef={playerPositionRef}
                   onNearbyChange={setNearbyTarget}
                   onAssetError={handleAssetError}
                 />
@@ -264,6 +266,7 @@ export function App() {
                     spawnPosition={activeZone.spawnPosition}
                     cameraMode={cameraMode}
                     onToggleCamera={handleToggleCamera}
+                    playerPositionRef={playerPositionRef}
                     onTelemetry={setTelemetry}
                   />
                 )}
